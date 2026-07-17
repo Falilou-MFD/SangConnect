@@ -1,0 +1,11 @@
+/* Thème Lumo personnalisé - reprend la charte de la maquette HTML d'origine */
+html {
+  --lumo-primary-color: #B11226;
+  --lumo-primary-color-50pct: rgba(177, 18, 38, .5);
+  --lumo-primary-color-10pct: rgba(177, 18, 38, .1);
+  --lumo-primary-text-color: #B11226;
+  --lumo-success-color: #1F6F4A;
+  --lumo-error-color: #B11226;
+  --lumo-warning-color: #BE7A0E;
+  --lumo-font-family: 'Hanken Grotesk', -apple-system, sans-serif;
+}

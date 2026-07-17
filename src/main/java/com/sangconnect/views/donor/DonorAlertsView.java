@@ -1,0 +1,75 @@
+package com.sangconnect.views.donor;
+
+import com.sangconnect.entity.Alert;
+import com.sangconnect.entity.Donor;
+import com.sangconnect.repository.DonorRepository;
+import com.sangconnect.service.AlertService;
+import com.sangconnect.views.MainLayout;
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.html.Span;
+import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.router.PageTitle;
+import com.vaadin.flow.router.Route;
+
+import java.util.List;
+
+@Route(value = "donor/alerts", layout = MainLayout.class)
+@PageTitle("Alertes SOS | SangConnect")
+public class DonorAlertsView extends VerticalLayout {
+
+    private final AlertService alertService;
+    private final Div list = new Div();
+    private Donor donor;
+
+    public DonorAlertsView(AlertService alertService, DonorRepository donorRepository) {
+        this.alertService = alertService;
+        List<Donor> donors = donorRepository.findAll();
+        if (donors.isEmpty()) {
+            add(new Paragraph("Aucun donneur enregistré."));
+            return;
+        }
+        this.donor = donors.get(0);
+
+        add(new H1("Appels au don"));
+        add(new Paragraph("Vous êtes " + donor.getBloodGroup().getLabel()
+                + ". Vous recevez en priorité les alertes compatibles avec votre groupe."));
+        add(list);
+        refresh();
+    }
+
+    private void refresh() {
+        list.removeAll();
+        List<Alert> compatible = alertService.activeAlertsCompatibleWith(donor.getBloodGroup());
+        if (compatible.isEmpty()) {
+            list.add(new Paragraph("Aucune alerte compatible pour le moment. Merci de votre disponibilité 🙏"));
+            return;
+        }
+        compatible.forEach(a -> list.add(alertCard(a)));
+    }
+
+    private Component alertCard(Alert a) {
+        Div card = new Div();
+        card.getStyle().set("border", "1px solid var(--lumo-contrast-20pct)")
+                .set("border-radius", "12px").set("padding", "14px").set("margin-bottom", "10px");
+
+        Span title = new Span(a.getBloodGroup().getLabel() + " · " + a.getBank().getName() + " · " + a.getUrgency());
+        title.getStyle().set("font-weight", "700").set("display", "block");
+
+        Span meta = new Span(a.getNotifiedCount() + " donneurs notifiés · " + a.getResponders() + " en route");
+        meta.getStyle().set("color", "var(--lumo-secondary-text-color)").set("font-size", "0.85rem").set("display", "block");
+
+        Button respond = new Button("🩸 Je réponds", e -> {
+            alertService.respond(a.getId());
+            Notification.show("Merci ! La banque a été prévenue de votre venue.");
+            refresh();
+        });
+
+        card.add(title, meta, respond);
+        return card;
+    }
+}

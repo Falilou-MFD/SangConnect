@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: sangconnect-db
+    environment:
+      POSTGRES_DB: sangconnect
+      POSTGRES_USER: sangconnect
+      POSTGRES_PASSWORD: change-me
+    ports:
+      - "5435:5432"
+    volumes:
+      - sangconnect_data:/var/lib/postgresql/data
+
+volumes:
+  sangconnect_data:
