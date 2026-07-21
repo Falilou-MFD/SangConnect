@@ -7,9 +7,31 @@ services:
       POSTGRES_USER: sangconnect
       POSTGRES_PASSWORD: change-me
     ports:
-      - "5435:5432"
+      - "5434:5432"
     volumes:
       - sangconnect_data:/var/lib/postgresql/data
 
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: sangconnect-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@sangconnect.sn
+      PGADMIN_DEFAULT_PASSWORD: change-me
+      PGADMIN_LISTEN_PORT: 80
+    ports:
+      - "8082:80"
+    depends_on:
+      - postgres
+    volumes:
+      - sangconnect_pgadmin:/var/lib/pgadmin
+
+  mailhog:
+    image: mailhog/mailhog
+    container_name: sangconnect-mailhog
+    ports:
+      - "1025:1025"   # SMTP - c'est ce que consomme application.properties
+      - "8025:8025"   # UI web pour voir les emails "envoyés" pendant les tests
+
 volumes:
   sangconnect_data:
+  sangconnect_pgadmin:

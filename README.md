@@ -23,12 +23,94 @@ Portage backend/frontend Java du prototype HTML `sangconnect.html`.
 - Maven 3.9+
 - Docker (pour Postgres local) ou une instance PostgreSQL existante
 
-## 1. Lancer PostgreSQL
+## 1. Lancer PostgreSQL + pgAdmin
 ```bash
 docker compose up -d
 ```
-Cela crée une base `sangconnect` (user/password : `sangconnect` / `change-me`, à changer avant
-tout déploiement réel — voir `src/main/resources/application.properties`).
+Cela lance :
+- **PostgreSQL** (user/password : `sangconnect` / `change-me`, à changer avant tout déploiement réel
+  — voir `src/main/resources/application.properties`)
+- **pgAdmin** sur http://localhost:8082 (login : `admin@sangconnect.sn` / `change-me`, à changer aussi)
+
+Dans pgAdmin, pour ajouter le serveur : *Add New Server* → onglet *Connection* → host `postgres`
+(nom du service docker-compose, pas `localhost`), port `5432`, user `sangconnect`, password `change-me`.
+
+## 2bis. Authentification
+L'application utilise Spring Security + BCrypt. Les mots de passe sont hachés en base
+(table `app_user`, colonne `password_hash`) — jamais en clair.
+
+Comptes de démonstration (créés par la migration `V3__auth.sql`, mot de passe identique pour tous : `Passer123!`) :
+
+| Rôle   | Identifiant                    | Lié à                  |
+|--------|---------------------------------|-------------------------|
+| Donneur| awa.diop@sangconnect.sn         | Fiche donneur "Awa Diop"|
+| Banque | banque.fann@sangconnect.sn      | CHNU de Fann             |
+| Admin  | admin@sangconnect.sn            | —                        |
+
+⚠️ Ces comptes sont pour la démo uniquement. Il n'y a pas encore de formulaire d'inscription
+(à faire si besoin) — actuellement, un nouveau compte se crée uniquement via une ligne SQL/Flyway.
+
+## 3. Profil donneur (carte, QR, historique)
+- **Carte donneur** : numéro à 7 chiffres (`donor.donor_number`) + QR code généré côté serveur
+  (librairie ZXing, gratuite). Le QR pointe vers `/card/{numero}`, une page volontairement vide
+  pour l'instant (prévue pour une vérification publique du statut du donneur plus tard).
+- **Historique des dons** : cadenassé, déverrouillable par mot de passe (vérifié contre le hash
+  BCrypt en base) **ou** par code OTP à 6 chiffres.
+  ⚠️ **L'envoi SMS n'est pas encore branché** (ce sera fait en phase 4) : pour l'instant le code
+  OTP s'affiche directement dans une notification à l'écran, marqué `[SIMULATION SMS]`, pour que
+  le flux soit testable dès maintenant. Ne pas livrer cette simulation telle quelle en production.
+
+## 4. Produits sanguins multiples (CGR / plaquettes / plasma)
+Le stock n'est plus un simple compteur : chaque poche appartient à un **lot** (`stock_batch`)
+avec une date de collecte et une DLC calculée automatiquement selon le produit :
+- CGR : 42 jours
+- Plaquettes : 5 jours
+- Plasma : 365 jours (congelé)
+
+Les sorties de stock consomment en **FEFO** (le lot qui expire le plus tôt part en premier),
+comme dans une vraie banque du sang. L'admin voit les lots qui expirent sous 7 jours.
+
+## 5. Notifications (email réel + SMS)
+- **Email** : envoi réel via SMTP (Spring Mail). Par défaut branché sur **Mailhog**
+  (`docker compose up -d` le lance aussi) : consulter les emails "envoyés" pendant les tests sur
+  http://localhost:8025, sans jamais spammer une vraie boîte. Pour un vrai envoi Gmail, changer
+  `spring.mail.*` dans `application.properties` (host `smtp.gmail.com`, port `587`,
+  `auth=true`, `starttls.enable=true`, + un **mot de passe d'application** Gmail, pas ton mot de
+  passe normal). C'est la même logique que le SMTP utilisé côté Jenkins.
+- **SMS** : PAS de vraie API gratuite fiable → chaque "envoi" est tracé dans `notification_log`
+  avec le statut `SIMULATED` et le contenu exact qui aurait été envoyé. Le jour où une vraie
+  passerelle est branchée (Twilio, API Orange, etc.), un seul bloc de `NotificationService` est à
+  remplacer, le reste du flux ne bouge pas.
+- **Contacts** : table `contact` (nom/email/téléphone/catégorie), à remplacer par les vrais
+  contacts le jour de la simulation. Le déclenchement d'une alerte SOS notifie automatiquement
+  tous les contacts actifs, avec un message personnalisable (groupe, banque, urgence) directement
+  modifiable dans l'écran "Alerte SOS" avant l'envoi.
+
+## 6. Dashboard national avancé
+- **Bannière prédictive** : "Prochaine rupture massive prévue dans X jours", calculée à partir
+  d'un historique mensuel de collectes (`monthly_collection_history`). ⚠️ **Cet historique est
+  synthétique** (généré pour la démo, motif de creux en mars) — à remplacer par de vraies données
+  dès qu'elles existent. Simplification assumée : la détection se base sur le mois du calendrier
+  grégorien, pas sur le calendrier lunaire réel du Ramadan (qui se décale chaque année).
+- **Graphiques** : rendus en SVG généré côté serveur (`SvgChartService`), sans dépendance JS
+  externe ni licence tierce — donc rien qui puisse casser au build.
+- **Répartition par produit** et **lots proches de péremption** intégrés à la vue nationale.
+
+## Résumé des ports
+| Service      | Port  |
+|--------------|-------|
+| Application  | 8081  |
+| PostgreSQL   | 5433 côté hôte (⚠️ pas 5432 - voir note ci-dessous) |
+| pgAdmin      | 8082  |
+| Mailhog SMTP | 1025  |
+| Mailhog UI   | 8025  |
+
+**Pourquoi 5433 et pas 5432 ?** Le port 5432 par défaut de Postgres est très souvent déjà pris sur
+une machine de dev (un PostgreSQL natif installé à côté, un ancien service qui traîne...). Plutôt
+que de se battre avec, le conteneur Docker est mappé sur `5433:5432` côté hôte. En interne (entre
+conteneurs, ex. pgAdmin -> Postgres), tout continue de se faire sur le port standard 5432, seul
+l'accès depuis ta machine change de port. Si tu veux te connecter avec un client externe (DBeaver,
+psql en ligne de commande...), c'est donc `localhost:5433`, pas `5432`.
 
 ## 2. Créer le schéma + les données
 Rien à faire manuellement : **Flyway** exécute automatiquement au démarrage de l'application les
@@ -40,7 +122,7 @@ scripts de `src/main/resources/db/migration/` :
 ```bash
 mvn spring-boot:run
 ```
-Puis ouvrir http://localhost:8081
+Puis ouvrir http://localhost:8080
 
 ## 4. Build de production
 ```bash
@@ -58,8 +140,11 @@ views/       -> MainLayout + vues par rôle (pub/, donor/, bank/, admin/)
 db/migration -> scripts Flyway (schéma + seed)
 ```
 
-## Prochaines étapes suggérées
-1. Authentification réelle (Spring Security + table `users`) au lieu du sélecteur de rôle.
-2. Vaadin Push pour que les stocks/alertes se rafraîchissent en direct chez tous les utilisateurs.
-3. Historique des dons réel (actuellement `COLLECTED` est une constante dans `AdminDashboardView`).
-4. Intégration Leaflet si la carte visuelle est un prérequis produit non négociable.
+## Prochaines étapes suggérées (au-delà des phases 1-5 déjà codées)
+1. Formulaire d'inscription donneur (actuellement les comptes se créent en SQL).
+2. Vrai envoi SMS (remplacer la simulation dans `NotificationService`).
+3. Vaadin Push pour un rafraîchissement temps réel entre utilisateurs connectés simultanément.
+4. Vrai historique de collectes (remplacer les données synthétiques de `monthly_collection_history`).
+5. Restreindre un compte "banque" à ne gérer QUE sa propre banque (actuellement il peut choisir
+   n'importe quelle banque dans le ComboBox — pratique pour la démo, à verrouiller en prod).
+6. Intégration Leaflet si la carte visuelle est un prérequis produit non négociable.

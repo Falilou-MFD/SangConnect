@@ -9,3 +9,14 @@ html {
   --lumo-warning-color: #BE7A0E;
   --lumo-font-family: 'Hanken Grotesk', -apple-system, sans-serif;
 }
+
+/*
+  Filigrane goutte de sang - dessin vectoriel original (pas une image tierce),
+  très discret, pensé pour rester lisible et léger en poids (SVG inline en data-uri).
+*/
+body {
+  background-color: var(--lumo-base-color);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='140' viewBox='0 0 120 140'%3E%3Cpath d='M60 8 C 60 8, 96 62, 96 92 A 36 36 0 1 1 24 92 C 24 62, 60 8, 60 8 Z' fill='none' stroke='%23B11226' stroke-width='2' opacity='0.045'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 120px 140px;
+}

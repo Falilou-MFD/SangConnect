@@ -1,72 +1,114 @@
 package com.sangconnect.service;
 
-import com.sangconnect.entity.BloodBank;
-import com.sangconnect.entity.BloodGroup;
-import com.sangconnect.entity.StockLevel;
+import com.sangconnect.entity.*;
 import com.sangconnect.repository.BloodBankRepository;
+import com.sangconnect.repository.StockBatchRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 
 @Service
 public class BloodBankService {
 
-    private final BloodBankRepository repository;
+    private final BloodBankRepository bankRepository;
+    private final StockBatchRepository batchRepository;
 
-    public BloodBankService(BloodBankRepository repository) {
-        this.repository = repository;
+    public BloodBankService(BloodBankRepository bankRepository, StockBatchRepository batchRepository) {
+        this.bankRepository = bankRepository;
+        this.batchRepository = batchRepository;
     }
 
     public List<BloodBank> findAllSortedByDistance() {
-        return repository.findAll().stream()
+        return bankRepository.findAll().stream()
                 .sorted(Comparator.comparing(BloodBank::getDistanceKm))
                 .toList();
     }
 
     public BloodBank findById(Long id) {
-        return repository.findById(id).orElseThrow();
+        return bankRepository.findById(id).orElseThrow();
     }
 
-    /** Niveau le plus critique parmi tous les groupes de la banque. */
+    private List<StockBatch> activeBatches(BloodBank bank) {
+        return batchRepository.findByBankOrderByExpiresAtAsc(bank).stream()
+                .filter(StockBatch::isActive)
+                .toList();
+    }
+
+    public int quantityOf(BloodBank bank, BloodGroup group, ProductType type) {
+        return activeBatches(bank).stream()
+                .filter(b -> b.getBloodGroup() == group && b.getProductType() == type)
+                .mapToInt(StockBatch::getQuantity).sum();
+    }
+
+    public int totalOf(BloodBank bank, ProductType type) {
+        return activeBatches(bank).stream()
+                .filter(b -> b.getProductType() == type)
+                .mapToInt(StockBatch::getQuantity).sum();
+    }
+
+    public int totalPoches(BloodBank bank) {
+        return activeBatches(bank).stream().mapToInt(StockBatch::getQuantity).sum();
+    }
+
+    /** Niveau le plus critique, calculé sur les CGR (produit de référence pour l'urgence transfusionnelle). */
     public StockLevel worstLevel(BloodBank bank) {
-        return bank.getStock().values().stream()
-                .map(StockLevel::of)
-                .min(Comparator.comparing(Enum::ordinal)) // CRITIQUE(0) < FAIBLE(1) < SUFFISANT(2)
+        return java.util.Arrays.stream(BloodGroup.values())
+                .map(g -> StockLevel.of(quantityOf(bank, g, ProductType.CGR)))
+                .min(Comparator.comparing(Enum::ordinal))
                 .orElse(StockLevel.SUFFISANT);
     }
 
-    /** Ajuste le stock d'un groupe (+1/-1 depuis l'UI), jamais en dessous de 0. Persistance immédiate. */
+    /** Lots qui expirent dans les `withinDays` prochains jours, toutes banques confondues. */
+    public List<StockBatch> expiringSoon(int withinDays) {
+        LocalDate limit = LocalDate.now().plusDays(withinDays);
+        return batchRepository.findAllByOrderByExpiresAtAsc().stream()
+                .filter(StockBatch::isActive)
+                .filter(b -> !b.getExpiresAt().isAfter(limit))
+                .toList();
+    }
+
     @Transactional
-    public BloodBank adjustStock(Long bankId, BloodGroup group, int delta) {
+    public void receiveBatch(Long bankId, BloodGroup group, ProductType type, int quantity, LocalDate collectedAt) {
         BloodBank bank = findById(bankId);
-        int current = bank.quantityOf(group);
-        bank.getStock().put(group, Math.max(0, current + delta));
-        return repository.save(bank);
+        batchRepository.save(new StockBatch(bank, group, type, quantity, collectedAt));
     }
 
-    public List<BloodBank> withGroupAvailable(BloodGroup group) {
+    /** Consomme `quantity` poches en FEFO (celles qui expirent le plus tôt en premier). */
+    @Transactional
+    public void consume(Long bankId, BloodGroup group, ProductType type, int quantity) {
+        BloodBank bank = findById(bankId);
+        int remaining = quantity;
+        List<StockBatch> batches = batchRepository.findByBankOrderByExpiresAtAsc(bank).stream()
+                .filter(StockBatch::isActive)
+                .filter(b -> b.getBloodGroup() == group && b.getProductType() == type)
+                .toList();
+        for (StockBatch b : batches) {
+            if (remaining <= 0) break;
+            int taken = Math.min(remaining, b.getQuantity());
+            b.setQuantity(b.getQuantity() - taken);
+            remaining -= taken;
+            batchRepository.save(b);
+        }
+    }
+
+    public List<BloodBank> withGroupAvailable(BloodGroup group, ProductType type) {
         return findAllSortedByDistance().stream()
-                .filter(b -> b.quantityOf(group) > 0)
+                .filter(b -> quantityOf(b, group, type) > 0)
                 .toList();
     }
 
-    public List<BloodBank> withGroupUnavailable(BloodGroup group) {
-        return findAllSortedByDistance().stream()
-                .filter(b -> b.quantityOf(group) == 0)
-                .toList();
+    public int nationalTotal(ProductType type) {
+        return bankRepository.findAll().stream().mapToInt(b -> totalOf(b, type)).sum();
     }
 
-    public int nationalTotal() {
-        return repository.findAll().stream().mapToInt(BloodBank::totalPoches).sum();
-    }
-
-    public int nationalStockFor(BloodGroup g) {
-        return repository.findAll().stream().mapToInt(b -> b.quantityOf(g)).sum();
+    public int nationalStockFor(BloodGroup g, ProductType type) {
+        return bankRepository.findAll().stream().mapToInt(b -> quantityOf(b, g, type)).sum();
     }
 
     public long criticalBankCount() {
-        return repository.findAll().stream().filter(b -> worstLevel(b) == StockLevel.CRITIQUE).count();
+        return bankRepository.findAll().stream().filter(b -> worstLevel(b) == StockLevel.CRITIQUE).count();
     }
 }

@@ -21,6 +21,9 @@ public class Donor {
     private LocalDate lastDonation;
     private int totalDonations;
 
+    @Column(name = "donor_number", unique = true, length = 7)
+    private String donorNumber;
+
     public Donor() {}
 
     public Donor(String name, BloodGroup bloodGroup, String zone, String phone, LocalDate lastDonation, int totalDonations) {
@@ -41,4 +44,6 @@ public class Donor {
     public void setLastDonation(LocalDate lastDonation) { this.lastDonation = lastDonation; }
     public int getTotalDonations() { return totalDonations; }
     public void setTotalDonations(int totalDonations) { this.totalDonations = totalDonations; }
+    public String getDonorNumber() { return donorNumber; }
+    public void setDonorNumber(String donorNumber) { this.donorNumber = donorNumber; }
 }

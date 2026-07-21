@@ -1,8 +1,8 @@
 package com.sangconnect.views.donor;
 
+import com.sangconnect.config.CurrentUser;
 import com.sangconnect.entity.Alert;
 import com.sangconnect.entity.Donor;
-import com.sangconnect.repository.DonorRepository;
 import com.sangconnect.service.AlertService;
 import com.sangconnect.views.MainLayout;
 import com.vaadin.flow.component.Component;
@@ -15,25 +15,26 @@ import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import jakarta.annotation.security.RolesAllowed;
 
 import java.util.List;
 
 @Route(value = "donor/alerts", layout = MainLayout.class)
 @PageTitle("Alertes SOS | SangConnect")
+@RolesAllowed("DONOR")
 public class DonorAlertsView extends VerticalLayout {
 
     private final AlertService alertService;
     private final Div list = new Div();
     private Donor donor;
 
-    public DonorAlertsView(AlertService alertService, DonorRepository donorRepository) {
+    public DonorAlertsView(AlertService alertService, CurrentUser currentUser) {
         this.alertService = alertService;
-        List<Donor> donors = donorRepository.findAll();
-        if (donors.isEmpty()) {
-            add(new Paragraph("Aucun donneur enregistré."));
+        this.donor = currentUser.get().map(u -> u.getDonor()).orElse(null);
+        if (donor == null) {
+            add(new Paragraph("Aucune fiche donneur associée à ce compte."));
             return;
         }
-        this.donor = donors.get(0);
 
         add(new H1("Appels au don"));
         add(new Paragraph("Vous êtes " + donor.getBloodGroup().getLabel()
