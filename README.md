@@ -122,7 +122,7 @@ scripts de `src/main/resources/db/migration/` :
 ```bash
 mvn spring-boot:run
 ```
-Puis ouvrir http://localhost:8080
+Puis ouvrir http://localhost:8081
 
 ## 4. Build de production
 ```bash
