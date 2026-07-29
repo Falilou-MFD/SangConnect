@@ -100,17 +100,17 @@ comme dans une vraie banque du sang. L'admin voit les lots qui expirent sous 7 j
 | Service      | Port  |
 |--------------|-------|
 | Application  | 8081  |
-| PostgreSQL   | 5433 côté hôte (⚠️ pas 5432 - voir note ci-dessous) |
+| PostgreSQL   | 55432 côté hôte (⚠️ pas 5432 - voir note ci-dessous) |
 | pgAdmin      | 8082  |
 | Mailhog SMTP | 1025  |
 | Mailhog UI   | 8025  |
 
-**Pourquoi 5433 et pas 5432 ?** Le port 5432 par défaut de Postgres est très souvent déjà pris sur
-une machine de dev (un PostgreSQL natif installé à côté, un ancien service qui traîne...). Plutôt
-que de se battre avec, le conteneur Docker est mappé sur `5433:5432` côté hôte. En interne (entre
-conteneurs, ex. pgAdmin -> Postgres), tout continue de se faire sur le port standard 5432, seul
-l'accès depuis ta machine change de port. Si tu veux te connecter avec un client externe (DBeaver,
-psql en ligne de commande...), c'est donc `localhost:5433`, pas `5432`.
+**Pourquoi 55432 et pas 5432 ?** Le port 5432 par défaut de Postgres est très souvent déjà pris sur
+une machine de dev (un PostgreSQL natif installé à côté, un ancien service qui traîne...). Un port
+volontairement inhabituel (`55432`) évite toute collision. En interne (entre conteneurs, ex.
+pgAdmin -> Postgres), tout continue de se faire sur le port standard 5432, seul l'accès depuis ta
+machine change de port. Si tu veux te connecter avec un client externe (DBeaver, psql en ligne de
+commande...), c'est donc `localhost:55432`, pas `5432`.
 
 ## 2. Créer le schéma + les données
 Rien à faire manuellement : **Flyway** exécute automatiquement au démarrage de l'application les

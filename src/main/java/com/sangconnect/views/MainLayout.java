@@ -3,12 +3,14 @@ package com.sangconnect.views;
 import com.sangconnect.config.CurrentUser;
 import com.sangconnect.entity.UserRole;
 import com.sangconnect.views.admin.AdminDashboardView;
+import com.sangconnect.views.bank.BankDashboardView;
 import com.sangconnect.views.bank.SosAlertView;
 import com.sangconnect.views.bank.StockManagementView;
 import com.sangconnect.views.donor.DonorAlertsView;
 import com.sangconnect.views.donor.DonorProfileView;
 import com.sangconnect.views.pub.AvailabilityView;
 import com.sangconnect.views.pub.BanksListView;
+import com.sangconnect.views.pub.InfoView;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.applayout.AppLayout;
@@ -50,7 +52,8 @@ public class MainLayout extends AppLayout {
         }
         Span who = new Span(currentUser.username().orElse("") + " · " + currentUser.role().getLabel());
         who.getStyle().set("font-size", "0.85rem").set("color", "var(--lumo-secondary-text-color)");
-        Button logout = new Button("Déconnexion", e -> UI.getCurrent().getPage().setLocation("logout"));
+        Button logout = new Button("Déconnexion", e ->
+                UI.getCurrent().getPage().executeJs("window.location.href='/login?logout'"));
         HorizontalLayout box = new HorizontalLayout(who, logout);
         box.setAlignItems(FlexComponent.Alignment.CENTER);
         return box;
@@ -61,13 +64,16 @@ public class MainLayout extends AppLayout {
             case PUBLIC -> {
                 tabs.add(navTab("Disponibilité", AvailabilityView.class));
                 tabs.add(navTab("Banques", BanksListView.class));
+                tabs.add(navTab("Comprendre le don", InfoView.class));
             }
             case DONOR -> {
                 tabs.add(navTab("Disponibilité", AvailabilityView.class));
                 tabs.add(navTab("Mon profil", DonorProfileView.class));
                 tabs.add(navTab("Alertes SOS", DonorAlertsView.class));
+                tabs.add(navTab("Comprendre le don", InfoView.class));
             }
             case BANK -> {
+                tabs.add(navTab("Dashboard", BankDashboardView.class));
                 tabs.add(navTab("Mes stocks", StockManagementView.class));
                 tabs.add(navTab("Alerte SOS", SosAlertView.class));
             }

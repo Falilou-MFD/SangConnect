@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: sangconnect
       POSTGRES_PASSWORD: change-me
     ports:
-      - "5434:5432"
+      - "55432:5432"
     volumes:
       - sangconnect_data:/var/lib/postgresql/data
 

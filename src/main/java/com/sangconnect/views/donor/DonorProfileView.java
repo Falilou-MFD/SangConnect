@@ -5,6 +5,7 @@ import com.sangconnect.entity.Donation;
 import com.sangconnect.entity.Donor;
 import com.sangconnect.entity.User;
 import com.sangconnect.repository.DonationRepository;
+import com.sangconnect.service.DonationPdfService;
 import com.sangconnect.service.OtpService;
 import com.sangconnect.service.QrCodeService;
 import com.sangconnect.views.MainLayout;
@@ -12,6 +13,7 @@ import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.Anchor;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H1;
 import com.vaadin.flow.component.html.H3;
@@ -43,16 +45,19 @@ public class DonorProfileView extends VerticalLayout {
     private final OtpService otpService;
     private final PasswordEncoder passwordEncoder;
     private final DonationRepository donationRepository;
+    private final DonationPdfService pdfService;
     private final Div historySection = new Div();
     private Donor donor;
     private User user;
 
     public DonorProfileView(CurrentUser currentUser, QrCodeService qrCodeService, OtpService otpService,
-                             PasswordEncoder passwordEncoder, DonationRepository donationRepository) {
+                             PasswordEncoder passwordEncoder, DonationRepository donationRepository,
+                             DonationPdfService pdfService) {
         this.qrCodeService = qrCodeService;
         this.otpService = otpService;
         this.passwordEncoder = passwordEncoder;
         this.donationRepository = donationRepository;
+        this.pdfService = pdfService;
 
         this.user = currentUser.get().orElse(null);
         this.donor = user == null ? null : user.getDonor();
@@ -173,8 +178,19 @@ public class DonorProfileView extends VerticalLayout {
         grid.addColumn(Donation::getStatus).setHeader("Statut");
         grid.addColumn(d -> d.getHemoglobin() == null ? "-" : d.getHemoglobin() + " g/dL").setHeader("Hémoglobine");
         grid.addColumn(d -> d.getNotes() == null ? "" : d.getNotes()).setHeader("Notes");
+        grid.addComponentColumn(this::pdfLink).setHeader("Résultats");
         grid.setItems(donations);
         grid.setAllRowsVisible(true);
         historySection.add(grid);
+    }
+
+    private Component pdfLink(Donation d) {
+        byte[] pdf = pdfService.generate(d);
+        StreamResource resource = new StreamResource("resultats-don-"
+                + d.getDonationDate() + ".pdf", () -> new ByteArrayInputStream(pdf));
+        resource.setContentType("application/pdf");
+        Anchor link = new Anchor(resource, "📄 Voir le PDF");
+        link.setTarget("_blank");
+        return link;
     }
 }
