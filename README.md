@@ -96,6 +96,25 @@ comme dans une vraie banque du sang. L'admin voit les lots qui expirent sous 7 j
   externe ni licence tierce — donc rien qui puisse casser au build.
 - **Répartition par produit** et **lots proches de péremption** intégrés à la vue nationale.
 
+## 7. Favicon / logo
+Le favicon fourni (32x32) est en place (`icons/favicon-32x32.png`, réutilisé aussi comme
+`favicon.ico` **provisoire** — ⚠️ c'est en réalité un PNG renommé, pas un vrai `.ico`, remplace-le
+par ton vrai fichier `.ico` dans `src/main/resources/META-INF/resources/favicon.ico`). Idem pour
+`icons/icon-512.png` : c'est un placeholder basse résolution en attendant ton vrai fichier 512x512
+(remplace-le directement, même nom de fichier, aucune autre modif nécessaire — l'annotation
+`@PWA` sur `Application.java` régénère automatiquement toutes les tailles à partir de ce fichier).
+Logo aussi affiché dans le header de toutes les pages et sur l'écran de connexion. Pas encore sur
+le PDF de résultats (volontairement laissé de côté, à retravailler avec le reste du PDF plus tard).
+
+## 8. Règles de gestion donneur (âge, délai selon le sexe)
+- Âge autorisé : 17 à 65 ans (`Donor.AGE_MIN` / `Donor.AGE_MAX`), affiché sur le profil.
+- Délai minimum entre 2 dons : **3 mois pour les hommes, 4 mois pour les femmes** (au lieu des
+  56 jours fixes de la première version - c'était une approximation à corriger, c'est fait).
+- Nouveaux champs `donor.email`, `donor.birth_date`, `donor.sexe` (migration `V9`).
+⚠️ Ces règles ne sont pour l'instant qu'**affichées** sur le profil donneur (avertissement si hors
+tranche d'âge) - rien ne bloque encore une action ailleurs dans l'app sur cette base (ex: pas de
+formulaire de création de compte qui validerait l'âge à la saisie, ce module n'existe pas encore).
+
 ## Résumé des ports
 | Service      | Port  |
 |--------------|-------|

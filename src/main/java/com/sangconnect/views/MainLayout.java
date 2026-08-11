@@ -17,31 +17,48 @@ import com.vaadin.flow.component.applayout.AppLayout;
 import com.vaadin.flow.component.applayout.DrawerToggle;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.html.H1;
+import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.tabs.Tab;
 import com.vaadin.flow.component.tabs.Tabs;
+import com.vaadin.flow.router.AfterNavigationEvent;
+import com.vaadin.flow.router.AfterNavigationObserver;
+import com.vaadin.flow.router.RouteConfiguration;
 import com.vaadin.flow.router.RouterLink;
 
-public class MainLayout extends AppLayout {
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class MainLayout extends AppLayout implements AfterNavigationObserver {
+
+    private final Tabs tabs = new Tabs();
+    private final Map<String, Tab> tabsByRoute = new LinkedHashMap<>();
 
     public MainLayout(CurrentUser currentUser) {
         addToNavbar(new DrawerToggle());
 
+        Image logoImg = new Image("icons/favicon-32x32.png", "SangConnect");
+        logoImg.setHeight("28px");
+        logoImg.setWidth("28px");
+
         H1 logo = new H1("SangConnect");
         logo.getStyle().set("font-size", "1.3rem").set("margin", "0");
 
-        HorizontalLayout header = new HorizontalLayout(logo, buildAccountArea(currentUser));
+        HorizontalLayout brand = new HorizontalLayout(logoImg, logo);
+        brand.setAlignItems(FlexComponent.Alignment.CENTER);
+        brand.setSpacing(true);
+
+        HorizontalLayout header = new HorizontalLayout(brand, buildAccountArea(currentUser));
         header.setWidthFull();
         header.setAlignItems(FlexComponent.Alignment.CENTER);
         header.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
         header.getStyle().set("padding", "0 1rem");
         addToNavbar(true, header);
 
-        Tabs tabs = new Tabs();
         tabs.setOrientation(Tabs.Orientation.VERTICAL);
-        buildTabsForRole(tabs, currentUser.role());
+        buildTabsForRole(currentUser.role());
         addToDrawer(tabs);
     }
 
@@ -53,36 +70,49 @@ public class MainLayout extends AppLayout {
         Span who = new Span(currentUser.username().orElse("") + " · " + currentUser.role().getLabel());
         who.getStyle().set("font-size", "0.85rem").set("color", "var(--lumo-secondary-text-color)");
         Button logout = new Button("Déconnexion", e ->
-                UI.getCurrent().getPage().executeJs("window.location.href='/login?logout'"));
+                UI.getCurrent().getPage().executeJs("window.location.href='/logout'"));
         HorizontalLayout box = new HorizontalLayout(who, logout);
         box.setAlignItems(FlexComponent.Alignment.CENTER);
         return box;
     }
 
-    private void buildTabsForRole(Tabs tabs, UserRole role) {
+    private void buildTabsForRole(UserRole role) {
         switch (role) {
             case PUBLIC -> {
-                tabs.add(navTab("Disponibilité", AvailabilityView.class));
-                tabs.add(navTab("Banques", BanksListView.class));
-                tabs.add(navTab("Comprendre le don", InfoView.class));
+                addTab("Disponibilité", AvailabilityView.class);
+                addTab("Banques", BanksListView.class);
+                addTab("Comprendre le don", InfoView.class);
             }
             case DONOR -> {
-                tabs.add(navTab("Disponibilité", AvailabilityView.class));
-                tabs.add(navTab("Mon profil", DonorProfileView.class));
-                tabs.add(navTab("Alertes SOS", DonorAlertsView.class));
-                tabs.add(navTab("Comprendre le don", InfoView.class));
+                addTab("Mon profil", DonorProfileView.class);
+                addTab("Disponibilité", AvailabilityView.class);
+                addTab("Alertes SOS", DonorAlertsView.class);
+                addTab("Comprendre le don", InfoView.class);
             }
             case BANK -> {
-                tabs.add(navTab("Dashboard", BankDashboardView.class));
-                tabs.add(navTab("Mes stocks", StockManagementView.class));
-                tabs.add(navTab("Alerte SOS", SosAlertView.class));
+                addTab("Dashboard", BankDashboardView.class);
+                addTab("Mes stocks", StockManagementView.class);
+                addTab("Alerte SOS", SosAlertView.class);
             }
-            case ADMIN -> tabs.add(navTab("Vue nationale", AdminDashboardView.class));
+            case ADMIN -> addTab("Vue nationale", AdminDashboardView.class);
         }
     }
 
-    private Tab navTab(String label, Class<? extends Component> target) {
+    private void addTab(String label, Class<? extends Component> target) {
         RouterLink link = new RouterLink(label, target);
-        return new Tab(link);
+        Tab tab = new Tab(link);
+        tabs.add(tab);
+        String path = RouteConfiguration.forApplicationScope().getUrl(target);
+        tabsByRoute.put(path, tab);
+    }
+
+    /** Synchronise l'onglet mis en évidence avec la route réellement affichée après chaque navigation. */
+    @Override
+    public void afterNavigation(AfterNavigationEvent event) {
+        String path = event.getLocation().getPath();
+        Tab match = tabsByRoute.get(path);
+        if (match != null) {
+            tabs.setSelectedTab(match);
+        }
     }
 }

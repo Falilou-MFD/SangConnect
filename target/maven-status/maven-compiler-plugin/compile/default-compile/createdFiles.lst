@@ -25,6 +25,7 @@ com\sangconnect\repository\AlertRepository.class
 com\sangconnect\service\DonationPdfService.class
 com\sangconnect\views\bank\StockManagementView.class
 com\sangconnect\views\pub\InfoView.class
+com\sangconnect\entity\Sexe.class
 com\sangconnect\repository\DonorRepository.class
 com\sangconnect\config\CurrentUser.class
 com\sangconnect\views\MainLayout$1.class

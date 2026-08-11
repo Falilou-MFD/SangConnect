@@ -11,7 +11,7 @@
   "jarResourcesFolder": "C:/Users/sndiagnemf/Desktop/SangConnect/sangconnect-vaadin/sangconnect/SangConnect/./frontend/generated/jar-resources",
   "themeName": "sangconnect",
   "clientServiceWorkerSource": "C:\\Users\\sndiagnemf\\Desktop\\SangConnect\\sangconnect-vaadin\\sangconnect\\SangConnect\\target\\sw.ts",
-  "pwaEnabled": false,
-  "offlineEnabled": false,
-  "offlinePath": "'offline.html'"
+  "pwaEnabled": true,
+  "offlineEnabled": true,
+  "offlinePath": "'.'"
 }

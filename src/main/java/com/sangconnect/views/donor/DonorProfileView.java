@@ -69,14 +69,24 @@ public class DonorProfileView extends VerticalLayout {
         add(new H1("Bonjour, " + donor.getName()));
         add(new Span(donor.getZone() + " · " + donor.getTotalDonations() + " dons · Groupe " + donor.getBloodGroup().getLabel()));
 
-        LocalDate nextEligible = donor.getLastDonation().plusDays(56);
-        boolean eligibleNow = !nextEligible.isAfter(LocalDate.now());
+        LocalDate nextEligible = donor.nextEligibleDate();
+        boolean delayOk = !nextEligible.isAfter(LocalDate.now());
         long daysLeft = LocalDate.now().until(nextEligible).getDays();
-        String msg = eligibleNow
-                ? "Vous pouvez donner dès maintenant"
+        String delayMsg = delayOk
+                ? "Le délai depuis votre dernier don est respecté"
                 : "Prochain don possible dans " + Math.max(daysLeft, 0) + " jours";
-        add(new Paragraph(msg + " (dernier don le "
+        add(new Paragraph(delayMsg + " (dernier don le "
                 + donor.getLastDonation().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ")"));
+
+        if (donor.getAge() != null) {
+            add(new Paragraph("Âge : " + donor.getAge() + " ans"));
+        }
+        if (!donor.isAgeEligible()) {
+            add(new Paragraph("⚠️ Hors de la tranche d'âge autorisée pour le don ("
+                    + com.sangconnect.entity.Donor.AGE_MIN + "-" + com.sangconnect.entity.Donor.AGE_MAX + " ans)."));
+        } else if (delayOk) {
+            add(new Paragraph("✅ Vous pouvez donner dès maintenant"));
+        }
 
         if (donor.getBloodGroup().getLabel().equals("O-")) add(new Paragraph("🌍 Donneur universel"));
         if (donor.getTotalDonations() >= 5) add(new Paragraph("🏅 Sauveur ×" + donor.getTotalDonations()));

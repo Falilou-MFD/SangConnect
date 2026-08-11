@@ -27,6 +27,11 @@ public class SecurityConfig extends VaadinWebSecurity {
         // (sinon un admin ou une banque atterrit sur la page publique après connexion, avec
         // l'onglet de navigation qui a l'air sélectionné sans montrer le bon contenu).
         http.formLogin(form -> form.successHandler(roleBasedSuccessHandler()));
+        // Par défaut Spring Security n'accepte que du POST sur /logout (protection CSRF) ;
+        // notre bouton fait une navigation JS simple (GET), donc il faut l'autoriser explicitement.
+        http.logout(logout -> logout
+                .logoutRequestMatcher(new AntPathRequestMatcher("/logout", "GET"))
+                .logoutSuccessUrl("/login?logout"));
     }
 
     private AuthenticationSuccessHandler roleBasedSuccessHandler() {
