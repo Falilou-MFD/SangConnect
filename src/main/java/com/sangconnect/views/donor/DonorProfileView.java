@@ -83,7 +83,7 @@ public class DonorProfileView extends VerticalLayout {
         }
         if (!donor.isAgeEligible()) {
             add(new Paragraph("⚠️ Hors de la tranche d'âge autorisée pour le don ("
-                    + com.sangconnect.entity.Donor.AGE_MIN + "-" + com.sangconnect.entity.Donor.AGE_MAX + " ans)."));
+                    + com.sangconnect.entity.DonationEligibilityRules.AGE_MIN + "-" + com.sangconnect.entity.DonationEligibilityRules.AGE_MAX + " ans)."));
         } else if (delayOk) {
             add(new Paragraph("✅ Vous pouvez donner dès maintenant"));
         }

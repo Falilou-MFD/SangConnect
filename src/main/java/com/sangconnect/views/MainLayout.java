@@ -3,6 +3,7 @@ package com.sangconnect.views;
 import com.sangconnect.config.CurrentUser;
 import com.sangconnect.entity.UserRole;
 import com.sangconnect.views.admin.AdminDashboardView;
+import com.sangconnect.views.admin.AdminDonorManagementView;
 import com.sangconnect.views.bank.BankDashboardView;
 import com.sangconnect.views.bank.SosAlertView;
 import com.sangconnect.views.bank.StockManagementView;
@@ -50,7 +51,10 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
         brand.setAlignItems(FlexComponent.Alignment.CENTER);
         brand.setSpacing(true);
 
-        HorizontalLayout header = new HorizontalLayout(brand, buildAccountArea(currentUser));
+        HorizontalLayout rightSide = new HorizontalLayout(themeToggle(), buildAccountArea(currentUser));
+        rightSide.setAlignItems(FlexComponent.Alignment.CENTER);
+
+        HorizontalLayout header = new HorizontalLayout(brand, rightSide);
         header.setWidthFull();
         header.setAlignItems(FlexComponent.Alignment.CENTER);
         header.setJustifyContentMode(FlexComponent.JustifyContentMode.BETWEEN);
@@ -60,6 +64,18 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
         tabs.setOrientation(Tabs.Orientation.VERTICAL);
         buildTabsForRole(currentUser.role());
         addToDrawer(tabs);
+    }
+
+    private Button themeToggle() {
+        Button toggle = new Button("🌙");
+        toggle.getElement().setProperty("title", "Basculer mode sombre / clair");
+        toggle.addClickListener(e -> {
+            boolean toDark = "🌙".equals(toggle.getText());
+            toggle.setText(toDark ? "☀️" : "🌙");
+            UI.getCurrent().getPage().executeJs(
+                    "document.documentElement.setAttribute('theme', $0)", toDark ? "dark" : "");
+        });
+        return toggle;
     }
 
     private Component buildAccountArea(CurrentUser currentUser) {
@@ -94,7 +110,10 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
                 addTab("Mes stocks", StockManagementView.class);
                 addTab("Alerte SOS", SosAlertView.class);
             }
-            case ADMIN -> addTab("Vue nationale", AdminDashboardView.class);
+            case ADMIN -> {
+                addTab("Vue nationale", AdminDashboardView.class);
+                addTab("Donneurs", AdminDonorManagementView.class);
+            }
         }
     }
 

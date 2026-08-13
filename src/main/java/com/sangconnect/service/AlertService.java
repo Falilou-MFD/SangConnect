@@ -1,10 +1,6 @@
 package com.sangconnect.service;
 
-import com.sangconnect.entity.Alert;
-import com.sangconnect.entity.BloodBank;
-import com.sangconnect.entity.BloodGroup;
-import com.sangconnect.entity.ProductType;
-import com.sangconnect.entity.StockLevel;
+import com.sangconnect.entity.*;
 import com.sangconnect.repository.AlertRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +24,11 @@ public class AlertService {
     }
 
     public List<Alert> activeAlerts() {
-        return repository.findByActiveTrueOrderByCreatedAtDesc();
+        return repository.findByStatusOrderByCreatedAtDesc(AlertStatus.ACTIVE);
+    }
+
+    public List<Alert> alertsForBank(BloodBank bank) {
+        return repository.findByBankOrderByCreatedAtDesc(bank);
     }
 
     public List<Alert> activeAlertsCompatibleWith(BloodGroup donorGroup) {
@@ -37,19 +37,19 @@ public class AlertService {
                 .toList();
     }
 
-    /** @return l'alerte créée, ou null si une alerte identique est déjà active (règle de l'original). */
+    /** @return l'alerte créée, ou null si une alerte identique est déjà active. */
     @Transactional
-    public Alert launchSos(BloodBank bank, BloodGroup group, String customMessage) {
-        if (repository.existsByBankAndBloodGroupAndActiveTrue(bank, group)) {
+    public Alert launchSos(BloodBank bank, BloodGroup group, AlertScope scope, String targetZone, String customMessage) {
+        if (repository.existsByBankAndBloodGroupAndStatus(bank, group, AlertStatus.ACTIVE)) {
             return null;
         }
         int notified = compatibilityService.estimateNotifiedCount(group);
         String urgency = StockLevel.of(bloodBankService.quantityOf(bank, group, ProductType.CGR)) == StockLevel.CRITIQUE ? "Critique" : "Faible";
-        Alert alert = new Alert(bank, group, urgency, notified);
+        Alert alert = new Alert(bank, group, urgency, notified, scope, targetZone);
         alert = repository.save(alert);
         String message = (customMessage == null || customMessage.isBlank())
                 ? notificationService.defaultTemplate(alert) : customMessage;
-        notificationService.broadcast(alert, message);
+        notificationService.broadcastLaunch(alert, message);
         return alert;
     }
 
@@ -58,5 +58,18 @@ public class AlertService {
         Alert alert = repository.findById(alertId).orElseThrow();
         alert.addResponder();
         repository.save(alert);
+    }
+
+    /** Clôture une alerte (SATISFAITE ou ANNULEE) : elle disparaît des vues actives, et les
+     * donneurs qui avaient été ciblés reçoivent une notification pour ne pas se déplacer inutilement. */
+    @Transactional
+    public void closeAlert(Long alertId, AlertStatus newStatus) {
+        if (newStatus == AlertStatus.ACTIVE) {
+            throw new IllegalArgumentException("closeAlert ne peut pas remettre une alerte à ACTIVE");
+        }
+        Alert alert = repository.findById(alertId).orElseThrow();
+        alert.setStatus(newStatus);
+        repository.save(alert);
+        notificationService.broadcastClosure(alert);
     }
 }

@@ -20,3 +20,12 @@ body {
   background-repeat: repeat;
   background-size: 120px 140px;
 }
+
+/* AppPopup - fond assombri + flouté derrière la modale (cahier des charges point 5) */
+vaadin-dialog-overlay::part(backdrop) {
+  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.35);
+}
+vaadin-dialog-overlay::part(overlay) {
+  border-radius: 14px;
+}

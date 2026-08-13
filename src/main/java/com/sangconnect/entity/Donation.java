@@ -22,8 +22,17 @@ public class Donation {
     private LocalDate donationDate;
     private String status;       // Validé / Reporté / Non conforme
     private Double hemoglobin;   // g/dL
-    private String tensionArterielle;  // ex: "12/8"
-    private String hepatitesResult;    // ex: "Négatif"
+    private String tensionArterielle;  // ex: "12/8" - conservé en base, plus affiché sur le PDF (voir README)
+    @Column(name = "ist_syphilis_result")
+    private String istSyphilisResult;
+    @Column(name = "hepatite_a_result")
+    private String hepatiteAResult;
+    @Column(name = "hepatite_b_result")
+    private String hepatiteBResult;
+    @Column(name = "hepatite_c_result")
+    private String hepatiteCResult;
+    @Column(name = "volume_ml")
+    private Integer volumeMl = 450;
     private String vihResult;          // ex: "Négatif"
     private String notes;
 
@@ -42,8 +51,16 @@ public class Donation {
     public void setHemoglobin(Double hemoglobin) { this.hemoglobin = hemoglobin; }
     public String getTensionArterielle() { return tensionArterielle; }
     public void setTensionArterielle(String tensionArterielle) { this.tensionArterielle = tensionArterielle; }
-    public String getHepatitesResult() { return hepatitesResult; }
-    public void setHepatitesResult(String hepatitesResult) { this.hepatitesResult = hepatitesResult; }
+    public String getIstSyphilisResult() { return istSyphilisResult; }
+    public void setIstSyphilisResult(String istSyphilisResult) { this.istSyphilisResult = istSyphilisResult; }
+    public String getHepatiteAResult() { return hepatiteAResult; }
+    public void setHepatiteAResult(String hepatiteAResult) { this.hepatiteAResult = hepatiteAResult; }
+    public String getHepatiteBResult() { return hepatiteBResult; }
+    public void setHepatiteBResult(String hepatiteBResult) { this.hepatiteBResult = hepatiteBResult; }
+    public String getHepatiteCResult() { return hepatiteCResult; }
+    public void setHepatiteCResult(String hepatiteCResult) { this.hepatiteCResult = hepatiteCResult; }
+    public Integer getVolumeMl() { return volumeMl; }
+    public void setVolumeMl(Integer volumeMl) { this.volumeMl = volumeMl; }
     public String getVihResult() { return vihResult; }
     public void setVihResult(String vihResult) { this.vihResult = vihResult; }
     public String getNotes() { return notes; }

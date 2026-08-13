@@ -20,12 +20,9 @@ CREATE TABLE notification_log (
 
 CREATE INDEX idx_notification_log_alert ON notification_log(alert_id);
 
--- Contacts de démonstration. Le jour de la simulation réelle, on remplacera/complètera
--- cette liste par les vrais contacts (staff, quelques donneurs volontaires, etc.).
-INSERT INTO contact (name, email, phone, category) VALUES
-
-
-INSERT INTO public.contact (name, email, phone, category, active) VALUES
+-- Contacts réels de test (les VIP de démo sont désactivés, remplacés par les vrais donneurs
+-- enregistrés depuis - voir V9). Awa Diop est désactivée car sans email valide.
+INSERT INTO contact (name, email, phone, category, active) VALUES
 ('Cellule de crise CNTS', 'cellule-crise@sangconnect.sn', '77 000 00 01', 'staff', true),
 ('Fatou Ndiaye', 'fatou.ndiaye@example.sn', '77 000 00 02', 'donneur_vip', false),
 ('Moussa Sarr', 'moussa.sarr@example.sn', '77 000 00 03', 'donneur_vip', false),

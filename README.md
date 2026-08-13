@@ -115,6 +115,82 @@ le PDF de résultats (volontairement laissé de côté, à retravailler avec le 
 tranche d'âge) - rien ne bloque encore une action ailleurs dans l'app sur cette base (ex: pas de
 formulaire de création de compte qui validerait l'âge à la saisie, ce module n'existe pas encore).
 
+## 9. Inscription donneur + confirmation par email
+- Formulaire complet sur `/signup` : identité, compte, contact, historique de don facultatif,
+  santé (maladies chroniques en sélection multiple + "Autre" en texte libre, traitement en cours,
+  handicap/mobilité réduite).
+- **Groupe sanguin facultatif à l'inscription** (peut être laissé vide, à compléter après le 1er
+  don) - `blood_group` est maintenant nullable en base (migration `V10`).
+- **Numéro de donneur toujours généré automatiquement** (7 chiffres aléatoires, unicité vérifiée)
+  même si le champ n'était pas explicitement demandé "obligatoire" - la carte donneur/QR existante
+  en dépend, donc laisser ce champ vide aurait cassé cette fonctionnalité déjà en place.
+- **Confirmation par lien email** (pas par OTP - voir le message qui accompagne cette livraison
+  pour le raisonnement). Le compte est créé désactivé (`app_user.enabled = false`) et n'est activé
+  qu'au clic sur le lien reçu (`/confirm?token=...`, valable 48h). Spring Security bloque déjà la
+  connexion tant que le compte n'est pas activé (`UserDetails.disabled`), aucun code de sécurité
+  supplémentaire nécessaire pour ça.
+- ⚠️ Pas encore de message d'erreur distinct pour "compte pas encore confirmé" à l'écran de login -
+  Spring Security renvoie la même erreur générique que pour un mauvais mot de passe.
+
+## 10. Mode sombre
+Bouton 🌙/☀️ dans le header, bascule l'attribut `theme="dark"` sur `<html>` (mécanisme natif Lumo,
+aucune dépendance ajoutée). ⚠️ Limite assumée : le choix n'est pas mémorisé - la déconnexion et la
+connexion font un rechargement complet de page, qui réinitialise en mode clair.
+
+## ⚠️ Important si tu as déjà lancé l'appli avant cette livraison
+La migration `V6__notifications.sql` a été **modifiée** (les contacts de démo ont été remplacés
+par tes vrais contacts). Si Flyway a déjà appliqué l'ancienne version de `V6` sur ta base, il va
+refuser de redémarrer (erreur de checksum). Comme tu as déjà les bonnes données en base
+manuellement, le plus simple reste `docker compose down -v && docker compose up -d` pour repartir
+propre - tu l'as déjà fait plusieurs fois, ce n'est pas nouveau.
+
+## 11. Alertes ciblées + cycle de vie
+- **Consentement opt-in** : case à cocher explicite à l'inscription (`donor.alert_opt_in`,
+  défaut `false` pour les nouveaux comptes - les donneurs de démo existants sont passés à `true`
+  par la migration pour que le ciblage soit testable tout de suite).
+- **Deux portées** au lancement d'une alerte (`AlertScope`) :
+  - `CIBLEE` : groupe sanguin + zone géographique optionnelle (`target_zone`, texte libre,
+    comparaison exacte insensible à la casse - pas de taxonomie de zones à ce stade).
+  - `GLOBALE` : tous les donneurs compatibles et consentants, sans filtre de zone.
+- **Deux canaux de diffusion distincts** (`NotificationService`) : les contacts institutionnels
+  (table `contact`, ex: cellule de crise - toujours notifiés, indépendamment du ciblage) et les
+  donneurs eux-mêmes (table `donor`, filtrés par compatibilité + opt-in + zone si applicable).
+- **Cycle de vie** (`AlertStatus` : `ACTIVE` / `SATISFAITE` / `ANNULEE`) : l'écran "Alerte SOS"
+  de la banque liste ses propres alertes avec des boutons pour les clôturer. Une fois clôturée,
+  l'alerte disparaît des vues actives (donneur, admin, dashboard banque) et un message de
+  clôture ("inutile de vous déplacer") est envoyé aux donneurs qui avaient été ciblés.
+- ⚠️ Simplification assumée : la comparaison de zone est une égalité de chaîne exacte
+  (`donor.zone` vs `alert.target_zone`), pas un rattachement à une liste de zones prédéfinie -
+  une faute de frappe ("Dakar Plateau" vs "Dakar-Plateau") ferait rater le ciblage.
+
+## 12. Suppression / anonymisation (admin uniquement)
+- **Jamais de `DELETE FROM donor`** - un service dédié (`AccountDeletionService`, pas `@SQLDelete`,
+  voir la justification en commentaire dans le code) anonymise : nom → "ANONYME", email/téléphone/
+  adresse/contact d'urgence → `null`, antécédents effacés. **Conservés** : `id`, groupe sanguin,
+  et tout l'historique de la table `donation` (toujours lié au même `donor.id`).
+- Le compte de connexion lié est désactivé et son identifiant est aussi brouillé.
+- Accessible uniquement depuis `/admin/donors` (onglet "Donneurs" du rôle admin), avec une
+  confirmation bloquante distincte du composant `AppPopup` (une popup qui se ferme seule au bout
+  de 10s serait dangereuse pour une action irréversible).
+- ⚠️ Le donneur lui-même n'a **pas** de bouton "supprimer mon compte" - conforme à ce qu'on a
+  validé ensemble (admin uniquement), à revoir si besoin plus tard.
+
+## 13. PDF des résultats de don (format institutionnel)
+Refonte complète de `DonationPdfService` au format demandé : en-tête République du Sénégal/CNTS
++ logo SangConnect, 2 colonnes (identité + QR / détails du don), tableau des 7 analyses (GSRH,
+Hémoglobine, VIH, IST-Syphilis, Hépatites A/B/C), pied de page avec date d'éligibilité (calculée
+via `DonationEligibilityRules` - donc cohérente avec le reste de l'app) et emplacement signature.
+- ⚠️ **Écart assumé avec la demande initiale** : la Tension Artérielle, mentionnée dans la toute
+  première description du besoin, n'apparaît plus dans le tableau - ta maquette de référence
+  (plus récente et détaillée) ne la liste pas. Le champ reste en base (`donation.tension_arterielle`),
+  juste plus affiché sur ce document précis.
+- Nouveaux champs sur `donation` : résultats détaillés par pathologie (`ist_syphilis_result`,
+  `hepatite_a_result/b/c_result`) au lieu d'un unique `hepatites_result` générique, + `volume_ml`
+  (450 par défaut).
+- Dessiné à la main avec PDFBox (déjà en place dans le projet) plutôt qu'avec un moteur HTML→PDF
+  (Flying Saucer/WeasyPrint suggérés à l'origine) - évite une dépendance supplémentaire pour un
+  gain marginal sur une mise en page qui reste raisonnablement simple.
+
 ## Résumé des ports
 | Service      | Port  |
 |--------------|-------|
@@ -141,7 +217,7 @@ scripts de `src/main/resources/db/migration/` :
 ```bash
 mvn spring-boot:run
 ```
-Puis ouvrir http://localhost:8081
+Puis ouvrir http://localhost:8080
 
 ## 4. Build de production
 ```bash

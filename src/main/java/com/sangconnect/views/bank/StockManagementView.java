@@ -12,6 +12,7 @@ import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
+import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
@@ -53,6 +54,9 @@ public class StockManagementView extends VerticalLayout {
         add(new HorizontalLayout(bankPicker, productPicker));
         add(new Paragraph("Chaque réception crée un nouveau lot daté (DLC calculée automatiquement selon le produit). " +
                 "Chaque sortie consomme en priorité les lots qui expirent le plus tôt (FEFO)."));
+        rows.getStyle().set("display", "grid")
+                .set("grid-template-columns", "repeat(auto-fill, minmax(200px, 1fr))")
+                .set("gap", "10px").set("width", "100%");
         add(rows);
 
         add(new H3("Lots actifs (triés par péremption)"));
@@ -74,14 +78,14 @@ public class StockManagementView extends VerticalLayout {
             StockLevel level = StockLevel.of(qty);
 
             Span groupLabel = new Span(g.getLabel());
-            groupLabel.getStyle().set("font-weight", "700").set("width", "48px").set("display", "inline-block");
+            groupLabel.getStyle().set("font-weight", "700").set("font-size", "1.1rem").set("display", "block");
 
             Span levelBadge = new Span(level.name());
             levelBadge.getStyle().set("color", switch (level) {
                 case CRITIQUE -> "var(--lumo-error-color)";
                 case FAIBLE -> "var(--lumo-warning-color)";
                 case SUFFISANT -> "var(--lumo-success-color)";
-            }).set("font-weight", "600").set("width", "100px").set("display", "inline-block");
+            }).set("font-weight", "600").set("font-size", "0.8rem").set("display", "block").set("margin-bottom", "6px");
 
             Span qtySpan = new Span(String.valueOf(qty));
             qtySpan.getStyle().set("font-weight", "700").set("width", "34px").set("display", "inline-block").set("text-align", "center");
@@ -89,9 +93,15 @@ public class StockManagementView extends VerticalLayout {
             Button minus = new Button("–", e -> adjust(g, -1));
             Button plus = new Button("+", e -> adjust(g, 1));
 
-            HorizontalLayout row = new HorizontalLayout(groupLabel, levelBadge, minus, qtySpan, plus);
-            row.getStyle().set("align-items", "center").set("border-bottom", "1px solid var(--lumo-contrast-10pct)").set("padding", "8px 0");
-            rows.add(row);
+            HorizontalLayout stepper = new HorizontalLayout(minus, qtySpan, plus);
+            stepper.setAlignItems(FlexComponent.Alignment.CENTER);
+
+            VerticalLayout card = new VerticalLayout(groupLabel, levelBadge, stepper);
+            card.setPadding(true);
+            card.setSpacing(false);
+            card.getStyle().set("border", "1px solid var(--lumo-contrast-20pct)")
+                    .set("border-radius", "10px");
+            rows.add(card);
         }
         batchGrid.setItems(bankService.expiringSoon(3650).stream()
                 .filter(b -> b.getBank().getId().equals(current.getId())).toList());
