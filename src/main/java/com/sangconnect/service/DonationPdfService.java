@@ -160,8 +160,8 @@ public class DonationPdfService {
         try {
             byte[] qr = qrCodeService.generatePng("/card/" + nullSafe(d.getDonor().getDonorNumber()), 200);
             PDImageXObject qrImg = PDImageXObject.createFromByteArray(doc, qr, "qr");
-            float qrSize = 60;
-            cs.drawImage(qrImg, leftX + 12, y - boxHeight + 10, qrSize, qrSize);
+            float qrSize = 50;
+            cs.drawImage(qrImg, leftX + 6, y - boxHeight + 5, qrSize, qrSize);
         } catch (Exception e) {
             // Si le QR échoue, on affiche un placeholder au lieu de crasher le PDF.
             rect(cs, leftX + 12, y - boxHeight + 10, 60, 60, null, RED);
@@ -248,12 +248,21 @@ public class DonationPdfService {
 
         float rightX = x + colWidth + gap;
         rect(cs, rightX, y - boxHeight, colWidth, boxHeight, null, BORDER);
-        centeredText(cs, rightX, rightX + colWidth, y - 22, "VISA & SIGNATURE DU MÉDECIN", boldFont, 8.5f, Color.BLACK);
+        centeredText(cs, rightX, rightX + colWidth, y - 22, "VISA & SIGNATURE", boldFont, 6.5f, Color.BLACK);
         
         String bankName = Optional.ofNullable(d.getBank()).map(b -> b.getName()).orElse("-");
-        centeredText(cs, rightX, rightX + colWidth, y - boxHeight + 20,
-                "Signature et cachet : Banque de sang de " + bankName,
-                regularFont, 7.5f, GREY_TEXT);
+        // centeredText(cs, rightX, rightX + colWidth, y - boxHeight + 20,
+        //         "Signature et cachet : \n Banque de sang de " + bankName,
+        //         regularFont, 8.5f, GREY_TEXT);
+        float signatureY = y - boxHeight + 25;
+        // Premier appel pour la première ligne
+        centeredText(cs, rightX, rightX + colWidth, signatureY, 
+        "Signature et cachet :", 
+        regularFont, 7.5f, GREY_TEXT);
+        // Second appel avec un décalage manuel sur Y (ex: -12 points) pour la ligne suivante
+        centeredText(cs, rightX, rightX + colWidth, signatureY - 12, 
+        "Banque de sang de " + bankName, 
+        regularFont, 8.5f, GREY_TEXT);
 
         String editionNote = "Document édité le " + LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) +
                 ". Valide sous réserve d'aptitude médicale lors du prochain entretien.";
