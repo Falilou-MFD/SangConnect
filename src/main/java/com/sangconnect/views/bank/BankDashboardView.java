@@ -44,25 +44,16 @@ public class BankDashboardView extends VerticalLayout {
     private final SvgChartService chartService;
     private final SeasonalityService seasonalityService;
     private final Div content = new Div();
-    private BloodBank bank;
+    private final BloodBank bank;
 
     public BankDashboardView(BloodBankService bankService, SvgChartService chartService,
-                              SeasonalityService seasonalityService) {
+                              SeasonalityService seasonalityService, com.sangconnect.config.CurrentUser currentUser) {
         this.bankService = bankService;
         this.chartService = chartService;
         this.seasonalityService = seasonalityService;
-        this.bank = bankService.findAllSortedByDistance().get(0);
+        this.bank = currentUser.bank().orElseGet(() -> bankService.findAllSortedByDistance().get(0));
 
-        add(new H1("Dashboard de ma banque"));
-
-        ComboBox<BloodBank> bankPicker = new ComboBox<>("Banque");
-        bankPicker.setItems(bankService.findAllSortedByDistance());
-        bankPicker.setItemLabelGenerator(BloodBank::getName);
-        bankPicker.setValue(bank);
-        bankPicker.addValueChangeListener(e -> { if (e.getValue() != null) { bank = e.getValue(); refresh(); } });
-        add(bankPicker);
-        add(new Paragraph("⚠️ En attendant la connexion compte↔banque, n'importe quel compte \"banque\" " +
-                "peut choisir n'importe quelle banque ici — à verrouiller plus tard."));
+        add(new H1("Dashboard - " + bank.getName()));
 
         add(content);
         refresh();

@@ -7,7 +7,6 @@ import com.sangconnect.repository.NotificationLogRepository;
 import com.sangconnect.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,10 +28,11 @@ public class RegistrationService {
             BloodGroup bloodGroup, Sexe sexe, LocalDate birthDate, String zone, String address,
             String profession, LocalDate lastDonationDate, String lastDonationPlace,
             Set<String> chronicConditions, String otherConditionText,
-            boolean onTreatment, String treatmentDetails, boolean hasReducedMobility, boolean alertOptIn
+            boolean onTreatment, String treatmentDetails, boolean hasReducedMobility, boolean alertOptIn,
+            String claimDonorCode
     ) {}
 
-    public enum RegistrationError { USERNAME_TAKEN, EMAIL_TAKEN }
+    public enum RegistrationError { USERNAME_TAKEN, EMAIL_TAKEN, INVALID_CLAIM_CODE }
 
     /** Résultat de l'inscription : le compte peut être créé même si l'email échoue à partir. */
     public record RegistrationResult(boolean emailSent, String emailErrorDetail) {}
@@ -65,16 +65,35 @@ public class RegistrationService {
     public RegistrationError validate(SignupData d) {
         if (userRepository.findByUsername(d.username()).isPresent()) return RegistrationError.USERNAME_TAKEN;
         if (donorRepository.existsByEmail(d.email())) return RegistrationError.EMAIL_TAKEN;
+        if (d.claimDonorCode() != null && !d.claimDonorCode().isBlank()
+                && donorRepository.findByDonorNumberAndUnverifiedTrue(d.claimDonorCode().trim()).isEmpty()) {
+            return RegistrationError.INVALID_CLAIM_CODE;
+        }
         return null;
     }
 
     @Transactional
     public RegistrationResult register(SignupData d) {
-        Donor donor = new Donor();
+        Donor donor = null;
+        if (d.claimDonorCode() != null && !d.claimDonorCode().isBlank()) {
+            donor = donorRepository.findByDonorNumberAndUnverifiedTrue(d.claimDonorCode().trim()).orElse(null);
+        }
+
+        boolean claiming = donor != null;
+        if (donor == null) {
+            donor = new Donor();
+            donor.setDonorNumber(generateUniqueDonorNumber());
+        } else {
+            // Le profil hors-ligne existait déjà (créé par une banque) : on complète son dossier
+            // avec les infos de l'inscription, mais on GARDE son id/numéro donneur/historique de
+            // dons intacts - c'est justement le principe de la revendication par clé stricte.
+            donor.setUnverified(false);
+        }
+
         donor.setFirstName(d.firstName());
         donor.setLastName(d.lastName());
         donor.setName(d.firstName() + " " + d.lastName());
-        donor.setBloodGroup(d.bloodGroup()); // peut être null - complété au 1er don
+        if (d.bloodGroup() != null) donor.setBloodGroup(d.bloodGroup()); // ne pas écraser un groupe déjà connu par une banque
         donor.setSexe(d.sexe());
         donor.setBirthDate(d.birthDate());
         donor.setZone(d.zone());
@@ -84,16 +103,17 @@ public class RegistrationService {
         donor.setEmail(d.email());
         donor.setEmergencyContactName(d.emergencyContactName());
         donor.setEmergencyContactPhone(d.emergencyContactPhone());
-        donor.setLastDonation(d.lastDonationDate());
-        donor.setLastDonationPlace(d.lastDonationPlace());
-        donor.setTotalDonations(0);
+        if (!claiming) {
+            donor.setLastDonation(d.lastDonationDate());
+            donor.setLastDonationPlace(d.lastDonationPlace());
+            donor.setTotalDonations(0);
+        }
         donor.setChronicConditions(d.chronicConditions());
         donor.setOtherConditionText(d.otherConditionText());
         donor.setOnTreatment(d.onTreatment());
         donor.setTreatmentDetails(d.treatmentDetails());
         donor.setHasReducedMobility(d.hasReducedMobility());
         donor.setAlertOptIn(d.alertOptIn());
-        donor.setDonorNumber(generateUniqueDonorNumber());
         donorRepository.save(donor);
 
         User user = new User();
@@ -114,25 +134,25 @@ public class RegistrationService {
     }
 
     private RegistrationResult sendConfirmationEmail(String to, String firstName, String token) {
-        String body = "Bonjour " + firstName + ",\n\n" +
-                "Merci de vous être inscrit sur SangConnect. Confirmez la création de votre compte " +
-                "en cliquant sur le lien suivant (valable 48h) :\n\n" +
-                baseUrl + "/confirm?token=" + token + "\n\n" +
-                "Si vous n'êtes pas à l'origine de cette inscription, ignorez simplement cet email.";
+        String confirmUrl = baseUrl + "/confirm?token=" + token;
+        String plainFallback = "Bonjour " + firstName + ", confirmez votre compte SangConnect : " + confirmUrl;
+        String html = EmailTemplates.confirmationEmail(firstName, confirmUrl);
         try {
-            SimpleMailMessage mail = new SimpleMailMessage();
-            mail.setFrom(fromAddress);
-            mail.setTo(to);
-            mail.setSubject("Confirmez votre compte SangConnect");
-            mail.setText(body);
-            mailSender.send(mail);
+            jakarta.mail.internet.MimeMessage mime = mailSender.createMimeMessage();
+            org.springframework.mail.javamail.MimeMessageHelper helper =
+                    new org.springframework.mail.javamail.MimeMessageHelper(mime, "UTF-8");
+            helper.setFrom(fromAddress);
+            helper.setTo(to);
+            helper.setSubject("Confirmez votre compte SangConnect");
+            helper.setText(plainFallback, html);
+            mailSender.send(mime);
 
             notificationLogRepository.save(new NotificationLog(null, firstName, to,
-                    NotificationLog.Channel.EMAIL, NotificationLog.Status.SENT, body));
+                    NotificationLog.Channel.EMAIL, NotificationLog.Status.SENT, plainFallback));
             return new RegistrationResult(true, null);
-        } catch (MailException e) {
+        } catch (MailException | jakarta.mail.MessagingException e) {
             notificationLogRepository.save(new NotificationLog(null, firstName, to,
-                    NotificationLog.Channel.EMAIL, NotificationLog.Status.FAILED, body + "\n[erreur: " + e.getMessage() + "]"));
+                    NotificationLog.Channel.EMAIL, NotificationLog.Status.FAILED, plainFallback + "\n[erreur: " + e.getMessage() + "]"));
             return new RegistrationResult(false, e.getMessage());
         }
     }

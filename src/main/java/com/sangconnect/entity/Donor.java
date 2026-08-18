@@ -54,6 +54,11 @@ public class Donor {
     /** Anonymisation (RGPD) - jamais de suppression physique. Voir AccountDeletionService. */
     private boolean deleted;
 
+    /** Profil créé par un opérateur banque pour un donneur sans compte (don "hors-ligne").
+     * Reste true tant que la personne n'a pas revendiqué son historique avec son numéro donneur
+     * à l'inscription (voir RegistrationService) - jamais de réconciliation automatique par nom. */
+    private boolean unverified;
+
     public Donor() {}
 
     public Donor(String name, BloodGroup bloodGroup, String zone, String phone, LocalDate lastDonation, int totalDonations) {
@@ -123,4 +128,6 @@ public class Donor {
     public void setDonorNumber(String donorNumber) { this.donorNumber = donorNumber; }
     public boolean isDeleted() { return deleted; }
     public void setDeleted(boolean deleted) { this.deleted = deleted; }
+    public boolean isUnverified() { return unverified; }
+    public void setUnverified(boolean unverified) { this.unverified = unverified; }
 }

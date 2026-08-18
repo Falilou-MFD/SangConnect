@@ -33,7 +33,7 @@ public class SosAlertView extends VerticalLayout {
     private final AlertService alertService;
     private final CompatibilityService compatibilityService;
     private final BloodBankService bankService;
-    private BloodBank bank;
+    private final BloodBank bank;
     private BloodGroup selectedGroup = BloodGroup.O_NEG;
     private AlertScope scope = AlertScope.GLOBALE;
     private final Span info = new Span();
@@ -41,23 +41,18 @@ public class SosAlertView extends VerticalLayout {
     private final TextField zoneField = new TextField("Zone ciblée (optionnel)");
     private final Grid<Alert> lifecycleGrid = new Grid<>(Alert.class, false);
 
-    public SosAlertView(AlertService alertService, CompatibilityService compatibilityService, BloodBankService bankService) {
+    public SosAlertView(AlertService alertService, CompatibilityService compatibilityService,
+                         BloodBankService bankService, com.sangconnect.config.CurrentUser currentUser) {
         this.alertService = alertService;
         this.compatibilityService = compatibilityService;
         this.bankService = bankService;
-        this.bank = bankService.findAllSortedByDistance().get(0);
+        this.bank = currentUser.bank().orElseGet(() -> bankService.findAllSortedByDistance().get(0));
 
-        add(new H1("Alerte SOS donneurs"));
+        add(new H1("Alerte SOS donneurs - " + bank.getName()));
         add(new Paragraph("Sélectionnez un groupe en tension (CGR). SangConnect envoie un email réel " +
                 "et trace un SMS (simulé pour l'instant) aux contacts institutionnels + aux donneurs " +
                 "compatibles ayant consenti aux alertes."));
 
-        ComboBox<BloodBank> bankPicker = new ComboBox<>("Banque");
-        bankPicker.setItems(bankService.findAllSortedByDistance());
-        bankPicker.setItemLabelGenerator(BloodBank::getName);
-        bankPicker.setValue(bank);
-        bankPicker.addValueChangeListener(e -> { if (e.getValue() != null) { bank = e.getValue(); refresh(); } });
-        add(bankPicker);
 
         ComboBox<BloodGroup> groupPicker = new ComboBox<>("Groupe");
         groupPicker.setItems(BloodGroup.values());
@@ -122,7 +117,6 @@ public class SosAlertView extends VerticalLayout {
     }
 
     private void refresh() {
-        bank = bankService.findById(bank.getId());
         int stock = bankService.quantityOf(bank, selectedGroup, ProductType.CGR);
         int notified = compatibilityService.estimateNotifiedCount(selectedGroup);
         info.setText(stock + " poches CGR en stock · ≈ " + notified + " donneurs compatibles à proximité.");

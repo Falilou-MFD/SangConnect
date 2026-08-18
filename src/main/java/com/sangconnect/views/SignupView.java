@@ -58,6 +58,7 @@ public class SignupView extends VerticalLayout {
     private final ComboBox<BloodGroup> bloodGroup = new ComboBox<>("Groupe sanguin (si connu)");
     private final DatePicker lastDonationDate = new DatePicker("Date du dernier don (si applicable)");
     private final TextField lastDonationPlace = new TextField("Lieu du dernier don");
+    private final TextField claimDonorCode = new TextField("Code donneur (si on vous en a déjà remis un)");
 
     // Santé
     private final CheckboxGroup<String> conditions = new CheckboxGroup<>();
@@ -93,6 +94,9 @@ public class SignupView extends VerticalLayout {
         FormLayout account = new FormLayout(username, email, password, passwordConfirm);
         FormLayout contact = new FormLayout(phone, emergencyName, emergencyPhone);
         FormLayout donation = new FormLayout(bloodGroup, lastDonationDate, lastDonationPlace);
+        claimDonorCode.setHelperText("Si un centre vous a déjà remis un numéro donneur (don effectué avant la création de votre compte), " +
+                "saisissez-le ici pour relier votre historique. Sans ce code exact, votre historique ne sera JAMAIS relié automatiquement, " +
+                "même avec le même nom - c'est volontaire, pour votre sécurité.");
         VerticalLayout health = new VerticalLayout(conditions, otherConditionText, onTreatment, treatmentDetails, reducedMobility);
         health.setPadding(false);
 
@@ -100,6 +104,7 @@ public class SignupView extends VerticalLayout {
         add(section("Compte", account));
         add(section("Contact", contact));
         add(section("Historique de don (facultatif)", donation));
+        add(section("Relier un historique existant (facultatif)", claimDonorCode));
         add(section("Santé", health));
         add(section("Consentement", alertOptIn));
 
@@ -141,7 +146,8 @@ public class SignupView extends VerticalLayout {
                 bloodGroup.getValue(), sexe.getValue(), birthDate.getValue(), zone.getValue(), address.getValue(),
                 profession.getValue(), lastDonationDate.getValue(), lastDonationPlace.getValue(),
                 conditions.getValue(), otherConditionText.getValue(),
-                onTreatment.getValue(), treatmentDetails.getValue(), reducedMobility.getValue(), alertOptIn.getValue()
+                onTreatment.getValue(), treatmentDetails.getValue(), reducedMobility.getValue(), alertOptIn.getValue(),
+                claimDonorCode.getValue()
         );
 
         RegistrationService.RegistrationError error = registrationService.validate(data);
@@ -151,6 +157,10 @@ public class SignupView extends VerticalLayout {
         }
         if (error == RegistrationService.RegistrationError.EMAIL_TAKEN) {
             Notification.show("Un compte existe déjà avec cette adresse email.");
+            return;
+        }
+        if (error == RegistrationService.RegistrationError.INVALID_CLAIM_CODE) {
+            Notification.show("Ce code donneur n'existe pas ou a déjà été relié à un compte. Vérifiez-le, ou laissez le champ vide.");
             return;
         }
 

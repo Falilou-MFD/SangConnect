@@ -1,5 +1,6 @@
 package com.sangconnect.config;
 
+import com.sangconnect.entity.BloodBank;
 import com.sangconnect.entity.User;
 import com.sangconnect.entity.UserRole;
 import com.sangconnect.repository.UserRepository;
@@ -43,5 +44,11 @@ public class CurrentUser {
 
     public Optional<User> get() {
         return username().flatMap(userRepository::findByUsername);
+    }
+
+    /** Banque liée au compte connecté (rôle BANK uniquement) - un opérateur ne doit voir/agir
+     * que sur SA banque, jamais sur les autres. */
+    public Optional<BloodBank> bank() {
+        return get().map(User::getBank);
     }
 }

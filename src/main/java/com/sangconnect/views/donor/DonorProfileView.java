@@ -1,15 +1,15 @@
 package com.sangconnect.views.donor;
 
 import com.sangconnect.config.CurrentUser;
-import com.sangconnect.entity.Donation;
-import com.sangconnect.entity.Donor;
-import com.sangconnect.entity.User;
+import com.sangconnect.entity.*;
 import com.sangconnect.repository.DonationRepository;
+import com.sangconnect.repository.DonorRepository;
 import com.sangconnect.service.DonationPdfService;
 import com.sangconnect.service.OtpService;
 import com.sangconnect.service.QrCodeService;
 import com.sangconnect.views.MainLayout;
 import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
@@ -21,7 +21,6 @@ import com.vaadin.flow.component.html.Image;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.notification.Notification;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -46,18 +45,21 @@ public class DonorProfileView extends VerticalLayout {
     private final PasswordEncoder passwordEncoder;
     private final DonationRepository donationRepository;
     private final DonationPdfService pdfService;
+    private final DonorRepository donorRepository;
+    private final Div headerSection = new Div();
     private final Div historySection = new Div();
     private Donor donor;
     private User user;
 
     public DonorProfileView(CurrentUser currentUser, QrCodeService qrCodeService, OtpService otpService,
                              PasswordEncoder passwordEncoder, DonationRepository donationRepository,
-                             DonationPdfService pdfService) {
+                             DonationPdfService pdfService, DonorRepository donorRepository) {
         this.qrCodeService = qrCodeService;
         this.otpService = otpService;
         this.passwordEncoder = passwordEncoder;
         this.donationRepository = donationRepository;
         this.pdfService = pdfService;
+        this.donorRepository = donorRepository;
 
         this.user = currentUser.get().orElse(null);
         this.donor = user == null ? null : user.getDonor();
@@ -66,30 +68,8 @@ public class DonorProfileView extends VerticalLayout {
             return;
         }
 
-        add(new H1("Bonjour, " + donor.getName()));
-        add(new Span(donor.getZone() + " · " + donor.getTotalDonations() + " dons · Groupe " + donor.getBloodGroup().getLabel()));
-
-        LocalDate nextEligible = donor.nextEligibleDate();
-        boolean delayOk = !nextEligible.isAfter(LocalDate.now());
-        long daysLeft = LocalDate.now().until(nextEligible).getDays();
-        String delayMsg = delayOk
-                ? "Le délai depuis votre dernier don est respecté"
-                : "Prochain don possible dans " + Math.max(daysLeft, 0) + " jours";
-        add(new Paragraph(delayMsg + " (dernier don le "
-                + donor.getLastDonation().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ")"));
-
-        if (donor.getAge() != null) {
-            add(new Paragraph("Âge : " + donor.getAge() + " ans"));
-        }
-        if (!donor.isAgeEligible()) {
-            add(new Paragraph("⚠️ Hors de la tranche d'âge autorisée pour le don ("
-                    + com.sangconnect.entity.DonationEligibilityRules.AGE_MIN + "-" + com.sangconnect.entity.DonationEligibilityRules.AGE_MAX + " ans)."));
-        } else if (delayOk) {
-            add(new Paragraph("✅ Vous pouvez donner dès maintenant"));
-        }
-
-        if (donor.getBloodGroup().getLabel().equals("O-")) add(new Paragraph("🌍 Donneur universel"));
-        if (donor.getTotalDonations() >= 5) add(new Paragraph("🏅 Sauveur ×" + donor.getTotalDonations()));
+        add(headerSection);
+        renderHeader();
 
         add(new H3("Ma carte donneur"));
         add(buildDonorCard());
@@ -97,6 +77,52 @@ public class DonorProfileView extends VerticalLayout {
         add(new H3("Historique de mes dons"));
         historySection.add(lockedMessage());
         add(historySection);
+    }
+
+    private void renderHeader() {
+        headerSection.removeAll();
+        headerSection.add(new H1("Bonjour, " + donor.getName()));
+
+        String groupLabel = donor.getBloodGroup() != null ? donor.getBloodGroup().getLabel() : "non renseigné";
+        headerSection.add(new Span(nullSafe(donor.getZone()) + " · " + donor.getTotalDonations() + " dons · Groupe " + groupLabel));
+
+        Button editBtn = new Button("✏️ Modifier mon profil", e -> UI.getCurrent().navigate(DonorEditProfileView.class));
+        headerSection.add(editBtn);
+
+        LocalDate nextEligible = donor.nextEligibleDate();
+        boolean delayOk = !nextEligible.isAfter(LocalDate.now());
+        int delayDays = com.sangconnect.entity.DonationEligibilityRules.delayDaysFor(donor.getSexe());
+        if (donor.getLastDonation() != null) {
+            // ChronoUnit.DAYS.between donne le vrai nombre total de jours - Period.getDays()
+            // (utilisé avant) ne renvoie que le reliquat après extraction des mois, ce qui
+            // affichait un délai qui avait l'air d'"1 mois" au lieu du vrai compte.
+            long daysLeft = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), nextEligible);
+            String delayMsg = delayOk
+                    ? "Le délai depuis votre dernier don est respecté (délai requis : " + delayDays + " jours)"
+                    : "Prochain don possible dans " + Math.max(daysLeft, 0) + " jours (délai requis : " + delayDays + " jours)";
+            headerSection.add(new Paragraph(delayMsg + " - dernier don le "
+                    + donor.getLastDonation().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))));
+        }
+
+        if (donor.getAge() != null) {
+            headerSection.add(new Paragraph("Âge : " + donor.getAge() + " ans"));
+        }
+
+        boolean ageOk = donor.isAgeEligible();
+        if (!ageOk) {
+            headerSection.add(new Paragraph("⚠️ Hors de la tranche d'âge autorisée pour le don ("
+                    + DonationEligibilityRules.AGE_MIN + "-" + DonationEligibilityRules.AGE_MAX + " ans)."));
+        }
+        if (ageOk && delayOk) {
+            headerSection.add(new Paragraph("✅ Vous pouvez donner dès maintenant"));
+        } else if (ageOk && !delayOk) {
+            headerSection.add(new Paragraph("❌ Vous ne pouvez pas encore donner (délai entre 2 dons non atteint)."));
+        }
+
+        if (donor.getBloodGroup() != null && "O-".equals(donor.getBloodGroup().getLabel())) {
+            headerSection.add(new Paragraph("🌍 Donneur universel"));
+        }
+        if (donor.getTotalDonations() >= 5) headerSection.add(new Paragraph("🏅 Sauveur ×" + donor.getTotalDonations()));
     }
 
     private Component buildDonorCard() {
@@ -108,7 +134,7 @@ public class DonorProfileView extends VerticalLayout {
 
         Div infos = new Div();
         infos.add(bold("N° donneur : " + donor.getDonorNumber()));
-        infos.add(bold("Groupe : " + donor.getBloodGroup().getLabel()));
+        infos.add(bold("Groupe : " + (donor.getBloodGroup() != null ? donor.getBloodGroup().getLabel() : "non renseigné")));
         infos.add(new Span(donor.getName()));
 
         Div card = new Div(qr, infos);
@@ -150,8 +176,6 @@ public class DonorProfileView extends VerticalLayout {
         TextField otpCode = new TextField("Code reçu");
         otpCode.setVisible(false);
         Button sendOtp = new Button("Recevoir un code", e -> {
-            // SIMULATION : le SMS réel sera branché en phase 4 (notifications). Pour l'instant,
-            // le code est affiché directement pour que le flux soit testable.
             String code = otpService.generate(user.getUsername());
             Notification.show("[SIMULATION SMS] Votre code : " + code, 8000, Notification.Position.MIDDLE);
             otpCode.setVisible(true);
@@ -178,14 +202,22 @@ public class DonorProfileView extends VerticalLayout {
 
     private void unlockHistory() {
         historySection.removeAll();
-        List<Donation> donations = donationRepository.findByDonorOrderByDonationDateDesc(donor);
+        List<Donation> donations = donationRepository.findByDonorOrderByDonationDateDesc(donor).stream()
+                .filter(d -> !d.isInvalidated())
+                .filter(d -> d.getValidationStatus() == ResultValidationStatus.VALIDE
+                        || d.getValidationStatus() == ResultValidationStatus.REJETE)
+                .toList();
         if (donations.isEmpty()) {
             historySection.add(new Paragraph("Aucun don enregistré pour le moment."));
             return;
         }
         Grid<Donation> grid = new Grid<>(Donation.class, false);
         grid.addColumn(d -> d.getDonationDate().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))).setHeader("Date");
-        grid.addColumn(Donation::getStatus).setHeader("Statut");
+        grid.addColumn(Donation::getStatus).setHeader("Statut du don");
+        grid.addComponentColumn(this::validationBadge).setHeader("Validation");
+        grid.addColumn(d -> d.getValidationStatus() == ResultValidationStatus.REJETE
+                ? (d.getRejectionReason() == null ? "Non précisé" : d.getRejectionReason()) : "")
+                .setHeader("Motif du rejet");
         grid.addColumn(d -> d.getHemoglobin() == null ? "-" : d.getHemoglobin() + " g/dL").setHeader("Hémoglobine");
         grid.addColumn(d -> d.getNotes() == null ? "" : d.getNotes()).setHeader("Notes");
         grid.addComponentColumn(this::pdfLink).setHeader("Résultats");
@@ -194,7 +226,18 @@ public class DonorProfileView extends VerticalLayout {
         historySection.add(grid);
     }
 
+    private Component validationBadge(Donation d) {
+        boolean valide = d.getValidationStatus() == ResultValidationStatus.VALIDE;
+        Span badge = new Span(valide ? "✅ Validé" : "❌ Rejeté");
+        badge.getStyle().set("font-weight", "600")
+                .set("color", valide ? "var(--lumo-success-color)" : "var(--lumo-error-color)");
+        return badge;
+    }
+
     private Component pdfLink(Donation d) {
+        if (d.getValidationStatus() != ResultValidationStatus.VALIDE) {
+            return new Span("-");
+        }
         byte[] pdf = pdfService.generate(d);
         StreamResource resource = new StreamResource("resultats-don-"
                 + d.getDonationDate() + ".pdf", () -> new ByteArrayInputStream(pdf));
@@ -203,4 +246,6 @@ public class DonorProfileView extends VerticalLayout {
         link.setTarget("_blank");
         return link;
     }
+
+    private String nullSafe(String s) { return s == null ? "" : s; }
 }

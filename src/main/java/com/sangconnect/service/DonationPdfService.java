@@ -11,6 +11,7 @@ import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
 import org.springframework.stereotype.Service;
 
 import java.awt.Color;
@@ -44,8 +45,9 @@ public class DonationPdfService {
     }
 
     private void loadFonts(PDDocument doc) throws IOException {
-        // Tu dois placer une police TTF supportant l'UTF-8 dans ton dossier resources.
-        // Si introuvable, fallback sur Helvetica (attention aux accents).
+        // Police TTF embarquée (Roboto, Apache 2.0) -> support Unicode complet (accents, symboles).
+        // Si jamais introuvable, on retombe sur Helvetica + sanitize() neutralise les caractères
+        // hors WinAnsiEncoding (ex: "≥", "•") pour ne jamais planter la génération.
         try {
             this.regularFont = PDType0Font.load(doc, getClass().getResourceAsStream("/fonts/Roboto-Regular.ttf"));
             this.boldFont = PDType0Font.load(doc, getClass().getResourceAsStream("/fonts/Roboto-Bold.ttf"));
@@ -69,6 +71,8 @@ public class DonationPdfService {
             float contentWidth = pageWidth - 2 * margin;
 
             try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                drawWatermark(doc, cs, page);
+
                 float y = page.getMediaBox().getHeight() - margin;
 
                 y = drawHeader(doc, cs, margin, y, contentWidth, d);
@@ -90,6 +94,42 @@ public class DonationPdfService {
         }
     }
 
+    /** Filigrane "SangConnect / Logo" centré, grand, très clair (10% d'opacité) - dessiné en
+     * premier (couche de fond) pour ne jamais gêner la lecture des résultats sérologiques,
+     * y compris à l'impression noir et blanc. */
+    private void drawWatermark(PDDocument doc, PDPageContentStream cs, PDPage page) throws IOException {
+        float pageW = page.getMediaBox().getWidth();
+        float pageH = page.getMediaBox().getHeight();
+
+        PDExtendedGraphicsState gs = new PDExtendedGraphicsState();
+        gs.setNonStrokingAlphaConstant(0.10f);
+        cs.setGraphicsStateParameters(gs);
+
+        cs.saveGraphicsState();
+        cs.beginText();
+        cs.setFont(boldFont, 48);
+        cs.setNonStrokingColor(RED);
+        String line1 = "SangConnect";
+        String line2 = "Logo";
+        float w1 = boldFont.getStringWidth(line1) / 1000 * 48;
+        float w2 = boldFont.getStringWidth(line2) / 1000 * 48;
+        cs.newLineAtOffset(pageW / 2 - w1 / 2, pageH / 2 + 10);
+        cs.showText(sanitize(line1));
+        cs.endText();
+        cs.beginText();
+        cs.setFont(boldFont, 48);
+        cs.setNonStrokingColor(RED);
+        cs.newLineAtOffset(pageW / 2 - w2 / 2, pageH / 2 - 50);
+        cs.showText(sanitize(line2));
+        cs.endText();
+        cs.restoreGraphicsState();
+
+        // Repasse en opacité pleine pour tout ce qui est dessiné après (texte/tableaux réels).
+        PDExtendedGraphicsState opaque = new PDExtendedGraphicsState();
+        opaque.setNonStrokingAlphaConstant(1.0f);
+        cs.setGraphicsStateParameters(opaque);
+    }
+
     private float drawHeader(PDDocument doc, PDPageContentStream cs, float x, float y, float width, Donation d) throws IOException {
         float leftY = y;
         leftY = text(cs, x, leftY, "RÉPUBLIQUE DU SÉNÉGAL", boldFont, 10, Color.BLACK, 14);
@@ -102,7 +142,7 @@ public class DonationPdfService {
         float rightX = x + width;
         String today = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
         float rightY = y;
-        
+
         try (InputStream in = getClass().getResourceAsStream("/META-INF/resources/icons/favicon-32x32.png")) {
             if (in != null) {
                 PDImageXObject logo = PDImageXObject.createFromByteArray(doc, in.readAllBytes(), "logo");
@@ -141,7 +181,7 @@ public class DonationPdfService {
         float colWidth = (width - gap) / 2;
         float boxHeight = 150;
         float leftX = x, rightX = x + colWidth + gap;
-        
+
         rect(cs, leftX, y - boxHeight, colWidth, boxHeight, null, BORDER);
         rect(cs, rightX, y - boxHeight, colWidth, boxHeight, null, BORDER);
 
@@ -149,11 +189,11 @@ public class DonationPdfService {
         ly = text(cs, leftX + 12, ly, "INFORMATIONS DONNEUR", boldFont, 10, RED, 18);
         ly = labelValue(cs, leftX + 12, ly, "Nom & Prénom :", nullSafe(d.getDonor().getName()));
         ly = labelValue(cs, leftX + 12, ly, "N° Donneur :", nullSafe(d.getDonor().getDonorNumber()));
-        
+
         String age = Optional.ofNullable(d.getDonor().getAge()).map(a -> a + " ans").orElse("-");
         String ageSexe = age + " / " + sexeLabel(d.getDonor().getSexe());
         ly = labelValue(cs, leftX + 12, ly, "Âge / Sexe :", ageSexe);
-        
+
         String bloodGroup = Optional.ofNullable(d.getDonor().getBloodGroup()).map(bg -> bg.getLabel()).orElse("-");
         ly = labelValue(cs, leftX + 12, ly, "Groupe Sanguin :", bloodGroup, boldFont, RED);
 
@@ -163,7 +203,6 @@ public class DonationPdfService {
             float qrSize = 50;
             cs.drawImage(qrImg, leftX + 6, y - boxHeight + 5, qrSize, qrSize);
         } catch (Exception e) {
-            // Si le QR échoue, on affiche un placeholder au lieu de crasher le PDF.
             rect(cs, leftX + 12, y - boxHeight + 10, 60, 60, null, RED);
         }
 
@@ -175,11 +214,11 @@ public class DonationPdfService {
         ry = labelValue(cs, rightX + 12, ry, "Date du Don :", donationDate);
         ry = labelValue(cs, rightX + 12, ry, "Volume Prélevé :", (d.getVolumeMl() != null ? d.getVolumeMl() : 450) + " mL (Sang total)");
         ry = labelValue(cs, rightX + 12, ry, "Statut du Don :", nullSafe(d.getStatus()), boldFont, statusColor(d.getStatus()));
-        
+
         String bankName = Optional.ofNullable(d.getBank()).map(b -> b.getName()).orElse("-");
         String bankZone = Optional.ofNullable(d.getBank()).map(b -> b.getZone() + ", Sénégal").orElse("-");
         String bankPhone = Optional.ofNullable(d.getBank()).map(b -> b.getPhone()).orElse("-");
-        
+
         ry = labelValue(cs, rightX + 12, ry, "Centre de Don :", bankName);
         ry = labelValue(cs, rightX + 12, ry, "Adresse :", bankZone);
         ry = labelValue(cs, rightX + 12, ry, "Contact Centre :", bankPhone);
@@ -194,7 +233,7 @@ public class DonationPdfService {
         record Row(String analyse, String resultat, String reference) {}
         List<Row> rows = List.of(
                 new Row("Groupe Sanguin & ABO/Rhésus", groupLabel, "Conforme / Confirmé"),
-                new Row("Taux d'Hémoglobine", d.getHemoglobin() != null ? d.getHemoglobin() + " g/dL" : "-", "Normal (≥ 12.5 g/dL)"),
+                new Row("Taux d'Hémoglobine", d.getHemoglobin() != null ? d.getHemoglobin() + " g/dL" : "-", "Normal (>= 12.5 g/dL)"),
                 new Row("Dépistage VIH (SIDA)", nullSafe(d.getVihResult()), "Non Détecté"),
                 new Row("Dépistage IST (Syphilis)", nullSafe(d.getIstSyphilisResult()), "Non Détecté"),
                 new Row("Hépatite A (VHA)", nullSafe(d.getHepatiteAResult()), "Non Détecté"),
@@ -206,7 +245,7 @@ public class DonationPdfService {
         text(cs, x, y - 14, "RÉSULTATS DES ANALYSES BIOLOGIQUES & DÉPISTAGES", boldFont, 10, RED, sectionTitleH);
         float tableTop = y - sectionTitleH;
 
-        float col1 = width * 0.40f, col2 = width * 0.22f, col3 = width * 0.38f;
+        float col1 = width * 0.40f, col2 = width * 0.22f;
 
         rect(cs, x, tableTop - headerH, width, headerH, RED, null);
         text(cs, x + 8, tableTop - headerH + 7, "ANALYSE / TEST PERFORMÉ", boldFont, 8.5f, Color.WHITE, 0);
@@ -218,7 +257,7 @@ public class DonationPdfService {
             Row r = rows.get(i);
             if (i % 2 == 1) rect(cs, x, rowY - rowH, width, rowH, ROW_ALT, null);
             text(cs, x + 8, rowY - rowH + 6, sanitize(r.analyse()), boldFont, 8.5f, Color.BLACK, 0);
-            
+
             String resultatSafe = sanitize(r.resultat());
             boolean negative = resultatSafe.toLowerCase().contains("négatif") || resultatSafe.toLowerCase().contains("non détecté");
             text(cs, x + col1 + 8, rowY - rowH + 6, resultatSafe, boldFont, 8.5f, negative ? GREEN : RED, 0);
@@ -234,7 +273,7 @@ public class DonationPdfService {
         float colWidth = (width - gap) / 2;
         float boxHeight = 70;
 
-        LocalDate nextEligible = (d.getDonationDate() != null) ? 
+        LocalDate nextEligible = (d.getDonationDate() != null) ?
             DonationEligibilityRules.nextEligibleDate(d.getDonationDate(), d.getDonor().getSexe()) : LocalDate.now();
         int delayDays = DonationEligibilityRules.delayDaysFor(d.getDonor().getSexe());
         String sexeMot = d.getDonor().getSexe() == Sexe.F ? "femme" : "homme";
@@ -243,26 +282,20 @@ public class DonationPdfService {
         text(cs, x + 10, y - 14, "DATE ÉLIGIBLE PROCHAIN DON (délai " + sexeMot + " : " + delayDays + " jours)",
                 boldFont, 8, GREEN, 14);
         text(cs, x + 10, y - 34, formatFrenchDate(nextEligible), boldFont, 15, GREEN, 0);
-        text(cs, x + 10, y - 52, "Conforme aux normes du CNTS Sénégal (90 jours homme, 120 jours femme).",
+        text(cs, x + 10, y - 52, "Conforme aux normes du CNTS Sénégal (" + DonationEligibilityRules.DELAY_DAYS_HOMME +
+                " jours homme, " + DonationEligibilityRules.DELAY_DAYS_FEMME + " jours femme).",
                 regularFont, 7, GREY_TEXT, 0);
 
         float rightX = x + colWidth + gap;
         rect(cs, rightX, y - boxHeight, colWidth, boxHeight, null, BORDER);
         centeredText(cs, rightX, rightX + colWidth, y - 22, "VISA & SIGNATURE", boldFont, 6.5f, Color.BLACK);
-        
+
         String bankName = Optional.ofNullable(d.getBank()).map(b -> b.getName()).orElse("-");
-        // centeredText(cs, rightX, rightX + colWidth, y - boxHeight + 20,
-        //         "Signature et cachet : \n Banque de sang de " + bankName,
-        //         regularFont, 8.5f, GREY_TEXT);
         float signatureY = y - boxHeight + 25;
-        // Premier appel pour la première ligne
-        centeredText(cs, rightX, rightX + colWidth, signatureY, 
-        "Signature et cachet :", 
-        regularFont, 7.5f, GREY_TEXT);
-        // Second appel avec un décalage manuel sur Y (ex: -12 points) pour la ligne suivante
-        centeredText(cs, rightX, rightX + colWidth, signatureY - 12, 
-        "Banque de sang de " + bankName, 
-        regularFont, 8.5f, GREY_TEXT);
+        centeredText(cs, rightX, rightX + colWidth, signatureY,
+                "Signature et cachet :", regularFont, 7.5f, GREY_TEXT);
+        centeredText(cs, rightX, rightX + colWidth, signatureY - 12,
+                "Banque de sang de " + bankName, regularFont, 8.5f, GREY_TEXT);
 
         String editionNote = "Document édité le " + LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) +
                 ". Valide sous réserve d'aptitude médicale lors du prochain entretien.";
@@ -274,7 +307,7 @@ public class DonationPdfService {
         cs.lineTo(x + width, y - boxHeight - 30);
         cs.stroke();
         centeredText(cs, x, x + width, y - boxHeight - 44,
-                "SangConnect SÉNÉGAL • Ministère de la Santé et de l'Hygiène Publique • Document confidentiel soumis au secret médical",
+                "SangConnect SÉNÉGAL - Ministère de la Santé et de l'Hygiène Publique - Document confidentiel soumis au secret médical",
                 regularFont, 7, GREY_TEXT);
     }
 
@@ -283,29 +316,31 @@ public class DonationPdfService {
         cs.setFont(font, size);
         cs.setNonStrokingColor(color);
         cs.newLineAtOffset(x, y);
-        cs.showText(s == null ? "" : s);
+        cs.showText(sanitize(s));
         cs.endText();
         return y - advance;
     }
 
     private void textRight(PDPageContentStream cs, float rightX, float y, String s, PDFont font, float size, Color color) throws IOException {
-        float w = font.getStringWidth(s) / 1000 * size;
+        String safe = sanitize(s);
+        float w = font.getStringWidth(safe) / 1000 * size;
         cs.beginText();
         cs.setFont(font, size);
         cs.setNonStrokingColor(color);
         cs.newLineAtOffset(rightX - w, y);
-        cs.showText(s);
+        cs.showText(safe);
         cs.endText();
     }
 
     private void centeredText(PDPageContentStream cs, float left, float right, float y, String s, PDFont font, float size, Color color) throws IOException {
-        float w = font.getStringWidth(s) / 1000 * size;
+        String safe = sanitize(s);
+        float w = font.getStringWidth(safe) / 1000 * size;
         float x = left + ((right - left) - w) / 2;
         cs.beginText();
         cs.setFont(font, size);
         cs.setNonStrokingColor(color);
         cs.newLineAtOffset(x, y);
-        cs.showText(s);
+        cs.showText(safe);
         cs.endText();
     }
 
@@ -314,8 +349,8 @@ public class DonationPdfService {
     }
 
     private float labelValue(PDPageContentStream cs, float x, float y, String label, String value, PDFont valueFont, Color valueColor) throws IOException {
-        text(cs, x, y, sanitize(label), boldFont, 8.5f, GREY_TEXT, 0);
-        text(cs, x + 95, y, sanitize(value), valueFont, 9, valueColor, 0);
+        text(cs, x, y, label, boldFont, 8.5f, GREY_TEXT, 0);
+        text(cs, x + 95, y, value, valueFont, 9, valueColor, 0);
         return y - 16;
     }
 
@@ -338,12 +373,17 @@ public class DonationPdfService {
         return sexe == Sexe.F ? "Féminin" : "Masculin";
     }
 
-    private String nullSafe(String s) { 
-        return (s == null || s.trim().isEmpty()) ? "-" : s; 
+    private String nullSafe(String s) {
+        return (s == null || s.trim().isEmpty()) ? "-" : s;
     }
 
+    /** Neutralise tout caractère hors WinAnsiEncoding (ex: "≥", "•") qui ferait planter Helvetica
+     * si jamais la police Roboto embarquée n'a pas pu être chargée (voir loadFonts). */
     private String sanitize(String s) {
-        return s == null ? "-" : s.replace("\r", "").replace("\n", " ");
+        if (s == null) return "-";
+        return s.replace("\r", "").replace("\n", " ")
+                .replace("≥", ">=").replace("≤", "<=")
+                .replace("•", "-");
     }
 
     private Color statusColor(String status) {

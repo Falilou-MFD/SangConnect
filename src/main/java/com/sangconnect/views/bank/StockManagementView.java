@@ -1,5 +1,6 @@
 package com.sangconnect.views.bank;
 
+import com.sangconnect.config.CurrentUser;
 import com.sangconnect.entity.*;
 import com.sangconnect.service.BloodBankService;
 import com.sangconnect.views.MainLayout;
@@ -30,20 +31,16 @@ public class StockManagementView extends VerticalLayout {
     private final BloodBankService bankService;
     private final Div rows = new Div();
     private final Grid<StockBatch> batchGrid = new Grid<>(StockBatch.class, false);
-    private BloodBank current;
+    private final BloodBank current;
     private ProductType selectedProduct = ProductType.CGR;
 
-    public StockManagementView(BloodBankService bankService) {
+    public StockManagementView(BloodBankService bankService, CurrentUser currentUser) {
         this.bankService = bankService;
+        // La banque gérée est celle liée au compte connecté - jamais un choix libre, sinon un
+        // opérateur pourrait voir/modifier le stock d'une autre banque (ex: Dalal Jamm).
+        this.current = currentUser.bank().orElseGet(() -> bankService.findAllSortedByDistance().get(0));
 
-        add(new H1("Tableau de bord"));
-
-        ComboBox<BloodBank> bankPicker = new ComboBox<>("Banque gérée");
-        bankPicker.setItems(bankService.findAllSortedByDistance());
-        bankPicker.setItemLabelGenerator(BloodBank::getName);
-        current = bankService.findAllSortedByDistance().get(0);
-        bankPicker.setValue(current);
-        bankPicker.addValueChangeListener(e -> { if (e.getValue() != null) { current = e.getValue(); refresh(); } });
+        add(new H1("Tableau de bord - " + current.getName()));
 
         ComboBox<ProductType> productPicker = new ComboBox<>("Produit");
         productPicker.setItems(ProductType.values());
@@ -51,7 +48,7 @@ public class StockManagementView extends VerticalLayout {
         productPicker.setValue(selectedProduct);
         productPicker.addValueChangeListener(e -> { if (e.getValue() != null) { selectedProduct = e.getValue(); refresh(); } });
 
-        add(new HorizontalLayout(bankPicker, productPicker));
+        add(productPicker);
         add(new Paragraph("Chaque réception crée un nouveau lot daté (DLC calculée automatiquement selon le produit). " +
                 "Chaque sortie consomme en priorité les lots qui expirent le plus tôt (FEFO)."));
         rows.getStyle().set("display", "grid")

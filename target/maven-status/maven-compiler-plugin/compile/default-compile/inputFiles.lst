@@ -15,6 +15,7 @@ C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConne
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\entity\MonthlyCollectionHistory.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\entity\NotificationLog.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\entity\ProductType.java
+C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\entity\ResultValidationStatus.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\entity\Sexe.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\entity\StockBatch.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\entity\StockLevel.java
@@ -35,6 +36,9 @@ C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConne
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\service\BloodBankService.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\service\CompatibilityService.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\service\DonationPdfService.java
+C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\service\DonationResultsService.java
+C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\service\EligibilityReminderScheduler.java
+C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\service\EmailTemplates.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\service\NotificationService.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\service\OtpService.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\service\QrCodeService.java
@@ -44,11 +48,15 @@ C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConne
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\admin\AdminDashboardView.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\admin\AdminDonorManagementView.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\bank\BankDashboardView.java
+C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\bank\BankDonorSearchView.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\bank\SosAlertView.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\bank\StockManagementView.java
+C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\ChangePasswordView.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\components\AppPopup.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\ConfirmAccountView.java
+C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\donor\ChatFaqView.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\donor\DonorAlertsView.java
+C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\donor\DonorEditProfileView.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\donor\DonorProfileView.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\LoginView.java
 C:\Users\sndiagnemf\Desktop\SangConnect\sangconnect-vaadin\sangconnect\SangConnect\src\main\java\com\sangconnect\views\MainLayout.java

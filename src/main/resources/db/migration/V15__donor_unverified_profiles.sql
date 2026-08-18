@@ -1,0 +1,1 @@
+ALTER TABLE donor ADD COLUMN unverified BOOLEAN NOT NULL DEFAULT false;

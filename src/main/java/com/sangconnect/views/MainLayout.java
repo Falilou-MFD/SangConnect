@@ -5,8 +5,10 @@ import com.sangconnect.entity.UserRole;
 import com.sangconnect.views.admin.AdminDashboardView;
 import com.sangconnect.views.admin.AdminDonorManagementView;
 import com.sangconnect.views.bank.BankDashboardView;
+import com.sangconnect.views.bank.BankDonorSearchView;
 import com.sangconnect.views.bank.SosAlertView;
 import com.sangconnect.views.bank.StockManagementView;
+import com.sangconnect.views.donor.ChatFaqView;
 import com.sangconnect.views.donor.DonorAlertsView;
 import com.sangconnect.views.donor.DonorProfileView;
 import com.sangconnect.views.pub.AvailabilityView;
@@ -104,9 +106,11 @@ public class MainLayout extends AppLayout implements AfterNavigationObserver {
                 addTab("Disponibilité", AvailabilityView.class);
                 addTab("Alertes SOS", DonorAlertsView.class);
                 addTab("Comprendre le don", InfoView.class);
+                addTab("Chat / FAQ", ChatFaqView.class);
             }
             case BANK -> {
                 addTab("Dashboard", BankDashboardView.class);
+                addTab("Résultats", BankDonorSearchView.class);
                 addTab("Mes stocks", StockManagementView.class);
                 addTab("Alerte SOS", SosAlertView.class);
             }

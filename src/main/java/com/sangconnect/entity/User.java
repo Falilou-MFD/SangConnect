@@ -33,6 +33,9 @@ public class User {
     private BloodBank bank;
 
     private boolean enabled = true;
+    /** true = doit changer son mot de passe avant d'accéder au reste de l'app (comptes créés
+     * en masse avec un mot de passe par défaut - voir migrations V17/V18). */
+    private boolean mustChangePassword = false;
 
     public User() {}
 
@@ -51,4 +54,6 @@ public class User {
     public void setBank(BloodBank bank) { this.bank = bank; }
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public boolean isMustChangePassword() { return mustChangePassword; }
+    public void setMustChangePassword(boolean mustChangePassword) { this.mustChangePassword = mustChangePassword; }
 }

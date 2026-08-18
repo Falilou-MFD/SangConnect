@@ -19,6 +19,12 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 @Configuration
 public class SecurityConfig extends VaadinWebSecurity {
 
+    private final UserRepository userRepository;
+
+    public SecurityConfig(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+
     @Override
     protected void configure(HttpSecurity http) throws Exception {
         super.configure(http);
@@ -36,6 +42,12 @@ public class SecurityConfig extends VaadinWebSecurity {
 
     private AuthenticationSuccessHandler roleBasedSuccessHandler() {
         return (request, response, authentication) -> {
+            boolean mustChange = userRepository.findByUsername(authentication.getName())
+                    .map(User::isMustChangePassword).orElse(false);
+            if (mustChange) {
+                response.sendRedirect("/change-password");
+                return;
+            }
             String target = authentication.getAuthorities().stream()
                     .map(GrantedAuthority::getAuthority)
                     .filter(a -> a.startsWith("ROLE_"))

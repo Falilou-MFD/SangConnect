@@ -3,6 +3,7 @@ import '@vaadin/polymer-legacy-adapter/style-modules.js';
 import '@vaadin/combo-box/src/vaadin-combo-box.js';
 import 'Frontend/generated/jar-resources/comboBoxConnector.js';
 import 'Frontend/generated/jar-resources/vaadin-grid-flow-selection-column.js';
+import '@vaadin/integer-field/src/vaadin-integer-field.js';
 import '@vaadin/app-layout/src/vaadin-app-layout.js';
 import '@vaadin/tooltip/src/vaadin-tooltip.js';
 import '@vaadin/tabs/src/vaadin-tab.js';
