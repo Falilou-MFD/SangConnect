@@ -191,6 +191,40 @@ via `DonationEligibilityRules` - donc cohérente avec le reste de l'app) et empl
   (Flying Saucer/WeasyPrint suggérés à l'origine) - évite une dépendance supplémentaire pour un
   gain marginal sur une mise en page qui reste raisonnablement simple.
 
+## Déploiement gratuit — pourquoi Render, pas Vercel/Netlify/GitHub
+
+**Vercel et Netlify ne conviennent pas à ce projet.** Ce sont des plateformes pensées pour du
+statique et des fonctions serverless JS/edge (Next.js, sites statiques...). SangConnect est une
+application Java Spring Boot **avec état** (sessions Vaadin, WebSocket) + une vraie base
+PostgreSQL persistante — rien de tout ça n'a de sens sur Vercel/Netlify, qui ne font pas tourner
+de JVM ni de conteneur long-terme.
+
+**GitHub ne fait pas tourner d'application.** GitHub héberge le code (et GitHub Pages ne sert que
+du statique) - utile pour le dépôt et une éventuelle CI, pas pour exécuter l'app.
+
+**Render convient** : il fait tourner un conteneur Docker long-terme (Java + Vaadin marchent
+très bien) et propose une base PostgreSQL managée, les deux avec un palier gratuit.
+⚠️ Limites du palier gratuit à connaître avant de présenter en direct : le service web s'endort
+après 15 minutes d'inactivité (le réveil prend ~30-60 secondes au premier accès après une pause),
+et la base Postgres gratuite expire au bout de 90 jours si non mise à niveau.
+
+### Étapes de déploiement (Render)
+1. Pousse ce projet sur un dépôt GitHub (public ou privé).
+2. Sur [render.com](https://render.com), crée un compte puis **New > Blueprint**, connecte le
+   dépôt : Render détecte automatiquement `render.yaml` à la racine et crée le service web
+   (Docker) **et** la base Postgres managée en un clic - tout est déjà préconfiguré dans ce
+   fichier (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` viennent automatiquement
+   de la base créée, pas besoin de les copier-coller à la main).
+3. Après le premier déploiement, Render attribue une URL (ex: `https://sangconnect-xxxx.onrender.com`).
+   Renseigne-la dans les variables d'environnement du service (`APP_BASE_URL`) - elle sert aux
+   liens de confirmation d'email.
+4. Renseigne les variables `SMTP_*` (host/port/username/password d'un vrai compte Gmail avec mot
+   de passe d'application - voir plus haut) dans le dashboard Render pour que les emails partent
+   réellement. Sans ça, l'appli démarre quand même mais les emails échoueront silencieusement
+   (tracés en `FAILED` dans `notification_log`, rien ne plante).
+5. Flyway applique automatiquement toutes les migrations au premier démarrage - rien à faire côté
+   base de données à la main.
+
 ## Résumé des ports
 | Service      | Port  |
 |--------------|-------|

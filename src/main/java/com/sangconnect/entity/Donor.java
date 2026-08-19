@@ -37,7 +37,7 @@ public class Donor {
     private String lastDonationPlace;     // texte libre, auto-déclaré
     private int totalDonations;
 
-    @ElementCollection
+    @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "donor_chronic_condition", joinColumns = @JoinColumn(name = "donor_id"))
     @Column(name = "condition_name")
     private Set<String> chronicConditions = new HashSet<>();

@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: sangconnect
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: DB_HOST
+        fromDatabase:
+          name: sangconnect-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: sangconnect-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: sangconnect-db
+          property: database
+      - key: DB_USERNAME
+        fromDatabase:
+          name: sangconnect-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: sangconnect-db
+          property: password
+      - key: APP_BASE_URL
+        sync: false   # à renseigner après le 1er déploiement avec l'URL réelle attribuée par Render
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_AUTH
+        value: "true"
+      - key: SMTP_STARTTLS
+        value: "true"
+      - key: SMTP_FROM
+        sync: false
+
+databases:
+  - name: sangconnect-db
+    plan: free
+    databaseName: sangconnect
+    user: sangconnect
