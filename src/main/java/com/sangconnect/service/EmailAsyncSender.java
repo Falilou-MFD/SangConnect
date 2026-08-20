@@ -36,7 +36,7 @@
 //                                String subject, String html, String plainFallback) {
 //         try {
 //             MimeMessage mime = mailSender.createMimeMessage();
-//             MimeMessageHelper helper = new MimeMessageHelper(mime, "UTF-8");
+//             MimeMessageHelper helper = new MimeMessageHelper(mime, true, "UTF-8");
 //             helper.setFrom(fromAddress);
 //             helper.setTo(recipientEmail);
 //             helper.setSubject(subject);
@@ -94,7 +94,7 @@ public class EmailAsyncSender {
         log.info("Tentative d'envoi d'email à {}", recipientEmail);
         try {
             MimeMessage mime = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mime, "UTF-8");
+            MimeMessageHelper helper = new MimeMessageHelper(mime,true, "UTF-8");
             helper.setFrom(fromAddress);
             helper.setTo(recipientEmail);
             helper.setSubject(subject);
