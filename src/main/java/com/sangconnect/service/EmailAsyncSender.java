@@ -6,7 +6,6 @@ import com.sangconnect.entity.NotificationLog;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
@@ -45,9 +44,8 @@ public class EmailAsyncSender {
             mailSender.send(mime);
             logRepository.save(new NotificationLog(alert, recipientName, recipientEmail,
                     NotificationLog.Channel.EMAIL, NotificationLog.Status.SENT, plainFallback));
-        } catch (MailException | MessagingException | RuntimeException e) {
-            // RuntimeException incluse volontairement : un timeout réseau ou une erreur JavaMail
-            // mal typée ne doit JAMAIS remonter jusqu'à la transaction appelante.
+        } catch (MessagingException | RuntimeException e) {
+            // RuntimeException englobe MailException ainsi que les erreurs réseau ou d'exécution
             logRepository.save(new NotificationLog(alert, recipientName, recipientEmail,
                     NotificationLog.Channel.EMAIL, NotificationLog.Status.FAILED,
                     plainFallback + "\n[erreur: " + e.getMessage() + "]"));
