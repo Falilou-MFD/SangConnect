@@ -140,7 +140,7 @@ public class RegistrationService {
         try {
             jakarta.mail.internet.MimeMessage mime = mailSender.createMimeMessage();
             org.springframework.mail.javamail.MimeMessageHelper helper =
-                    new org.springframework.mail.javamail.MimeMessageHelper(mime, "UTF-8");
+                    new org.springframework.mail.javamail.MimeMessageHelper(mime, true, "UTF-8");
             helper.setFrom(fromAddress);
             helper.setTo(to);
             helper.setSubject("Confirmez votre compte SangConnect");

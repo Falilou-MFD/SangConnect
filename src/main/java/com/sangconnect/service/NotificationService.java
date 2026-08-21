@@ -10,17 +10,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Diffuse les alertes SOS et les notifications de résultats sur 2 canaux :
- * - Contacts institutionnels (table `contact`, ex: cellule de crise) : toujours notifiés.
- * - Donneurs ciblés (table `donor`) : compatibilité de groupe + consentement opt-in + zone si
- *   alerte ciblée.
- *
- * L'envoi réel (SMTP) est délégué à EmailAsyncSender, un bean SÉPARÉ - @Async ne fonctionne que
- * sur un appel inter-bean (via le proxy Spring), jamais en auto-invocation. C'est justement ce
- * qui cassait la création des alertes avant : les envois s'exécutaient en synchrone, en pleine
- * transaction @Transactional de AlertService.launchSos().
- */
 @Service
 public class NotificationService {
 
@@ -28,15 +17,17 @@ public class NotificationService {
     private final DonorRepository donorRepository;
     private final CompatibilityService compatibilityService;
     private final EmailAsyncSender emailAsyncSender;
+    private final SmsAsyncSender smsAsyncSender;
     private final NotificationLogRepository logRepository;
 
     public NotificationService(ContactRepository contactRepository, DonorRepository donorRepository,
-                                CompatibilityService compatibilityService, EmailAsyncSender emailAsyncSender,
-                                NotificationLogRepository logRepository) {
+                               CompatibilityService compatibilityService, EmailAsyncSender emailAsyncSender,
+                               SmsAsyncSender smsAsyncSender, NotificationLogRepository logRepository) {
         this.contactRepository = contactRepository;
         this.donorRepository = donorRepository;
         this.compatibilityService = compatibilityService;
         this.emailAsyncSender = emailAsyncSender;
+        this.smsAsyncSender = smsAsyncSender;
         this.logRepository = logRepository;
     }
 
@@ -53,28 +44,52 @@ public class NotificationService {
                 " " + verbe + ". Inutile de vous déplacer pour cette alerte précise - merci pour votre disponibilité !";
     }
 
-    /** Diffusion au lancement d'une alerte : contacts institutionnels + donneurs ciblés consentants. */
+    // --- Templates spécifiques SMS (sans accents, sans emojis, ultra courts) ---
+
+    public String smsLaunchTemplate(Alert alert) {
+        return "Appel don urgent - Groupe " + alert.getBloodGroup().getLabel() + "\n" +
+               "Lieu: " + alert.getBank().getName() + " (" + alert.getBank().getZone() + ")\n" +
+               "Merci de vous presenter des que possible. Chaque don compte.";
+    }
+
+    public String smsClosureTemplate(Alert alert) {
+        String etat = alert.getStatus() == AlertStatus.SATISFAITE ? "satisfaite" : "annulee";
+        return "L'appel au don " + alert.getBloodGroup().getLabel() + " (" + alert.getBank().getName() + ") est " + etat +
+               ". Inutile de vous deplacer. Merci!";
+    }
+
     public void broadcastLaunch(Alert alert, String message) {
+        String smsMessage = smsLaunchTemplate(alert); // On génère la version courte
+
         for (Contact c : contactRepository.findByActiveTrue()) {
             if (c.getEmail() != null && !c.getEmail().isBlank()) {
                 dispatchSosEmail(alert, c.getName(), c.getEmail(), message, false);
             }
             if (c.getPhone() != null && !c.getPhone().isBlank()) {
-                logRepository.save(new NotificationLog(alert, c.getName(), c.getPhone(),
-                        NotificationLog.Channel.SMS, NotificationLog.Status.SIMULATED, message));
+                smsAsyncSender.sendSmsAsync(alert, c.getName(), c.getPhone(), smsMessage);
             }
-            // SMS simulé : pas d'appel réseau, aucun risque pour la transaction - reste synchrone ici.
         }
         for (Donor d : targetedDonors(alert)) {
             dispatchSosEmail(alert, d.getName(), d.getEmail(), message, false);
+            
+            // Si tu souhaites envoyer des SMS aux donneurs également, décommente ceci :
+            // if (d.getPhone() != null && !d.getPhone().isBlank()) {
+            //     smsAsyncSender.sendSmsAsync(alert, d.getName(), d.getPhone(), smsMessage);
+            // }
         }
     }
 
-    /** Diffusion à la clôture : uniquement les donneurs qui avaient été ciblés. */
     public void broadcastClosure(Alert alert) {
         String message = closureTemplate(alert);
+        String smsMessage = smsClosureTemplate(alert);
+
         for (Donor d : targetedDonors(alert)) {
             dispatchSosEmail(alert, d.getName(), d.getEmail(), message, true);
+            
+            // Si les SMS de clôture doivent aussi partir vers les donneurs :
+            // if (d.getPhone() != null && !d.getPhone().isBlank()) {
+            //     smsAsyncSender.sendSmsAsync(alert, d.getName(), d.getPhone(), smsMessage);
+            // }
         }
     }
 
@@ -85,7 +100,6 @@ public class NotificationService {
         String html = closure
                 ? EmailTemplates.alertClosureEmail(recipientName, plainMessage, alert.getBank())
                 : EmailTemplates.sosAlertEmail(recipientName, alert.getBloodGroup().getLabel(), alert.getUrgency(), plainMessage, alert.getBank());
-        // Appel inter-bean -> passe bien par le proxy Spring -> @Async fonctionne réellement ici.
         emailAsyncSender.sendHtmlAsync(alert, recipientName, recipientEmail, subject, html, plainMessage);
     }
 
@@ -99,7 +113,6 @@ public class NotificationService {
                 .toList();
     }
 
-    /** Notifie le donneur que ses résultats (validés ou rejetés) sont consultables dans son profil. */
     public void notifyResultsAvailable(Donation donation) {
         Donor d = donation.getDonor();
         if (d.getEmail() == null || d.getEmail().isBlank()) return;
@@ -111,7 +124,6 @@ public class NotificationService {
                 "Résultats du don du " + dateFr + " disponibles dans votre profil.");
     }
 
-    /** Rappel envoyé quand le délai depuis le dernier don est de nouveau atteint (voir tâche planifiée). */
     public void notifyEligibilityReached(Donor d) {
         if (d.getEmail() == null || d.getEmail().isBlank()) return;
         String html = EmailTemplates.eligibilityReminderEmail(d.getFirstName() != null ? d.getFirstName() : d.getName());
